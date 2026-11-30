@@ -1,0 +1,672 @@
+{
+ "note": "Development runs on the author's own pi setup (its own AGENTS.md and extensions, oMLX app server on :8000), same model/workload/Splash/oMLX versions as bench/. Not produced by bench/run.py, so not directly comparable with bench/ results. Runs with ~166 turns: the agent batched modules (fewer turns); compare s/turn. full-prep-1..4 used earlier extension versions (two compactions or a wasted second preparation); full-prep-5/6 and v6-prep-* are the released logic. v7-tail8 = KEEP_TAIL 8000 + MAX_OUT 1200. small-* = smaller pi threshold (reserveTokens 83000 / 67000).",
+ "autonomous": [
+  {
+   "label": "full-base-1",
+   "precompact_log": [],
+   "full": true,
+   "total_s": 727,
+   "active_s": 718,
+   "turns": 244,
+   "compactions": [
+    {
+     "wait_s": 76.3,
+     "mode": "pi"
+    }
+   ],
+   "first_turn_after": [
+    {
+     "s": 50.6,
+     "input": 41188,
+     "cacheRead": 2496
+    }
+   ],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "full-prep-1",
+   "precompact_log": [
+    "warmed {\"ms\":80908,\"prompt\":43179,\"cached\":2496,\"keptFromPayload\":96}",
+    "apply at turn end (draft) {\"cut\":\"bb100b72\",\"segments\":1}",
+    "warm check {\"warmMsgs\":98,\"matching\":98,\"full\":true}",
+    "first turn after compaction {\"ms\":9660,\"input\":6038,\"cacheRead\":43168,\"output\":157}",
+    "warmed {\"ms\":70533,\"prompt\":41078,\"cached\":2496,\"keptFromPayload\":78}",
+    "apply at turn end (draft) {\"cut\":\"11973c3a\",\"segments\":1}",
+    "warm check {\"warmMsgs\":80,\"matching\":80,\"full\":true}",
+    "first turn after compaction {\"ms\":8927,\"input\":6310,\"cacheRead\":41056,\"output\":39}"
+   ],
+   "full": true,
+   "total_s": 825,
+   "active_s": 816,
+   "turns": 242,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "full-base-2",
+   "precompact_log": [],
+   "full": true,
+   "total_s": 742,
+   "active_s": 733,
+   "turns": 246,
+   "compactions": [
+    {
+     "wait_s": 77.0,
+     "mode": "pi"
+    }
+   ],
+   "first_turn_after": [
+    {
+     "s": 50.3,
+     "input": 41270,
+     "cacheRead": 2496
+    }
+   ],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "full-prep-2",
+   "precompact_log": [
+    "warmed {\"ms\":67350,\"prompt\":40848,\"cached\":2496,\"keptFromPayload\":94}",
+    "apply at turn end (draft) {\"cut\":\"1ed84b85\",\"segments\":1}",
+    "warm check {\"warmMsgs\":96,\"matching\":96,\"full\":true}",
+    "first turn after compaction {\"ms\":7260,\"input\":4638,\"cacheRead\":40832,\"output\":87}",
+    "warmed {\"ms\":77226,\"prompt\":42984,\"cached\":2496,\"keptFromPayload\":88}",
+    "apply at turn end (draft) {\"cut\":\"e0b2495d\",\"segments\":1}",
+    "warm check {\"warmMsgs\":90,\"matching\":90,\"full\":true}",
+    "first turn after compaction {\"ms\":16045,\"input\":7155,\"cacheRead\":42976,\"output\":827}"
+   ],
+   "full": true,
+   "total_s": 790,
+   "active_s": 781,
+   "turns": 247,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "full-prep-3",
+   "precompact_log": [
+    "warmed {\"ms\":72273,\"prompt\":42287,\"cached\":2496,\"keptFromPayload\":92}",
+    "apply at turn end (draft) {\"cut\":\"0f4e4a58\",\"segments\":1}",
+    "warm check {\"warmMsgs\":94,\"matching\":94,\"full\":true}",
+    "first turn after compaction {\"ms\":14991,\"input\":10385,\"cacheRead\":42272,\"output\":48}",
+    "warmed {\"ms\":69171,\"prompt\":39053,\"cached\":2496,\"keptFromPayload\":74}"
+   ],
+   "full": true,
+   "total_s": 838,
+   "active_s": 829,
+   "turns": 248,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "full-prep-4",
+   "precompact_log": [
+    "warmed {\"ms\":68323,\"prompt\":41643,\"cached\":2496,\"keptFromPayload\":118}",
+    "apply at turn end (draft) {\"cut\":\"8da4952b\",\"segments\":1}",
+    "warm check {\"warmMsgs\":120,\"matching\":120,\"full\":true}",
+    "first turn after compaction {\"ms\":10143,\"input\":7006,\"cacheRead\":41632,\"output\":44}",
+    "warmed {\"ms\":72633,\"prompt\":41723,\"cached\":2496,\"keptFromPayload\":106}"
+   ],
+   "full": true,
+   "total_s": 864,
+   "active_s": 855,
+   "turns": 323,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "full-prep-5",
+   "precompact_log": [
+    "warmed {\"ms\":44924,\"prompt\":26250,\"cached\":2496,\"keptFromPayload\":48}",
+    "apply at turn end (draft) {\"cut\":\"ffade13b\",\"segments\":1}",
+    "warm check {\"warmMsgs\":50,\"matching\":50,\"full\":true}",
+    "first turn after compaction {\"ms\":14349,\"input\":11216,\"cacheRead\":26240,\"output\":48}"
+   ],
+   "full": true,
+   "total_s": 696,
+   "active_s": 687,
+   "turns": 245,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "full-prep-6",
+   "precompact_log": [
+    "warmed {\"ms\":54080,\"prompt\":31503,\"cached\":2496,\"keptFromPayload\":60}",
+    "apply at turn end (draft) {\"cut\":\"53e6713d\",\"segments\":1}",
+    "warm check {\"warmMsgs\":62,\"matching\":62,\"full\":true}",
+    "first turn after compaction {\"ms\":8566,\"input\":6397,\"cacheRead\":31488,\"output\":48}"
+   ],
+   "full": true,
+   "total_s": 723,
+   "active_s": 714,
+   "turns": 245,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "v6-base-3",
+   "precompact_log": [],
+   "full": true,
+   "total_s": 484,
+   "active_s": 475,
+   "turns": 166,
+   "compactions": [
+    {
+     "wait_s": 78.2,
+     "mode": "pi"
+    }
+   ],
+   "first_turn_after": [
+    {
+     "s": 45.9,
+     "input": 39588,
+     "cacheRead": 2496
+    }
+   ],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "v6-prep-3",
+   "precompact_log": [
+    "warmed {\"ms\":61875,\"prompt\":32826,\"cached\":2496,\"keptFromPayload\":62}",
+    "apply at turn end (draft) {\"cut\":\"520cab29\",\"segments\":1}",
+    "warm check {\"warmMsgs\":64,\"matching\":64,\"full\":true}",
+    "first turn after compaction {\"ms\":11020,\"input\":5841,\"cacheRead\":32800,\"output\":533}"
+   ],
+   "full": true,
+   "total_s": 734,
+   "active_s": 726,
+   "turns": 245,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "v6-base-4",
+   "precompact_log": [],
+   "full": true,
+   "total_s": 746,
+   "active_s": 737,
+   "turns": 245,
+   "compactions": [
+    {
+     "wait_s": 74.9,
+     "mode": "pi"
+    }
+   ],
+   "first_turn_after": [
+    {
+     "s": 51.5,
+     "input": 41258,
+     "cacheRead": 2496
+    }
+   ],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "v6-prep-4",
+   "precompact_log": [
+    "warmed {\"ms\":57110,\"prompt\":30473,\"cached\":2496,\"keptFromPayload\":46}",
+    "apply at turn end (draft) {\"cut\":\"b0ddad78\",\"segments\":1}",
+    "warm check {\"warmMsgs\":48,\"matching\":48,\"full\":true}",
+    "first turn after compaction {\"ms\":19987,\"input\":14476,\"cacheRead\":30464,\"output\":194}"
+   ],
+   "full": true,
+   "total_s": 520,
+   "active_s": 511,
+   "turns": 166,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "v6-base-5",
+   "precompact_log": [],
+   "full": true,
+   "total_s": 758,
+   "active_s": 749,
+   "turns": 245,
+   "compactions": [
+    {
+     "wait_s": 73.7,
+     "mode": "pi"
+    }
+   ],
+   "first_turn_after": [
+    {
+     "s": 47.1,
+     "input": 40545,
+     "cacheRead": 2496
+    }
+   ],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "v6-prep-5",
+   "precompact_log": [
+    "warmed {\"ms\":57042,\"prompt\":30158,\"cached\":2496,\"keptFromPayload\":56}",
+    "apply at turn end (draft) {\"cut\":\"1796c1a0\",\"segments\":1}",
+    "warm check {\"warmMsgs\":58,\"matching\":58,\"full\":true}",
+    "first turn after compaction {\"ms\":14748,\"input\":8834,\"cacheRead\":30144,\"output\":448}"
+   ],
+   "full": true,
+   "total_s": 663,
+   "active_s": 654,
+   "turns": 245,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "v7-tail8-1",
+   "precompact_log": [
+    "warmed {\"ms\":34213,\"prompt\":22272,\"cached\":2496,\"keptFromPayload\":32}",
+    "apply at turn end (draft) {\"cut\":\"1acbebc4\",\"segments\":1}",
+    "warm check {\"warmMsgs\":34,\"matching\":34,\"full\":true}",
+    "first turn after compaction {\"ms\":12994,\"input\":10482,\"cacheRead\":22240,\"output\":48}"
+   ],
+   "full": true,
+   "total_s": 717,
+   "active_s": 708,
+   "turns": 245,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "v7-tail8-2",
+   "precompact_log": [
+    "warmed {\"ms\":35962,\"prompt\":23758,\"cached\":2496,\"keptFromPayload\":40}",
+    "apply at turn end (draft) {\"cut\":\"ec093dd8\",\"segments\":1}",
+    "warm check {\"warmMsgs\":42,\"matching\":42,\"full\":true}",
+    "first turn after compaction {\"ms\":16236,\"input\":10773,\"cacheRead\":23744,\"output\":448}"
+   ],
+   "full": true,
+   "total_s": 659,
+   "active_s": 649,
+   "turns": 247,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "v7-tail8-3",
+   "precompact_log": [
+    "warmed {\"ms\":42512,\"prompt\":24343,\"cached\":2496,\"keptFromPayload\":38}",
+    "apply at turn end (draft) {\"cut\":\"391a29da\",\"segments\":1}",
+    "warm check {\"warmMsgs\":40,\"matching\":40,\"full\":true}",
+    "first turn after compaction {\"ms\":11434,\"input\":8496,\"cacheRead\":24320,\"output\":136}"
+   ],
+   "full": true,
+   "total_s": 717,
+   "active_s": 708,
+   "turns": 248,
+   "compactions": [],
+   "first_turn_after": [],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "small-83000",
+   "precompact_log": [
+    "warmed {\"ms\":46921,\"prompt\":25550,\"cached\":2496,\"keptFromPayload\":60}",
+    "apply at turn end (draft) {\"cut\":\"5e4a839c\",\"segments\":1}",
+    "warm check {\"warmMsgs\":62,\"matching\":62,\"full\":true}",
+    "first turn after compaction {\"ms\":16489,\"input\":11201,\"cacheRead\":25536,\"output\":47}",
+    "warmed {\"ms\":34875,\"prompt\":28485,\"cached\":2496,\"keptFromPayload\":66}",
+    "warm check {\"warmMsgs\":68,\"matching\":68,\"full\":true}",
+    "first turn after compaction {\"ms\":2185,\"input\":1259,\"cacheRead\":28480,\"output\":48}",
+    "warmed {\"ms\":53528,\"prompt\":31574,\"cached\":2496,\"keptFromPayload\":68}",
+    "apply at turn end (draft) {\"cut\":\"efa422eb\",\"segments\":1}",
+    "warm check {\"warmMsgs\":70,\"matching\":70,\"full\":true}",
+    "first turn after compaction {\"ms\":5833,\"input\":3935,\"cacheRead\":31552,\"output\":48}",
+    "warmed {\"ms\":48690,\"prompt\":32836,\"cached\":2496,\"keptFromPayload\":74}",
+    "warm check {\"warmMsgs\":76,\"matching\":76,\"full\":true}",
+    "first turn after compaction {\"ms\":4897,\"input\":3229,\"cacheRead\":32832,\"output\":48}",
+    "warmed {\"ms\":44303,\"prompt\":33954,\"cached\":2496,\"keptFromPayload\":60}",
+    "warm check {\"warmMsgs\":62,\"matching\":62,\"full\":true}",
+    "first turn after compaction {\"ms\":2877,\"input\":1849,\"cacheRead\":33952,\"output\":49}",
+    "warmed {\"ms\":43430,\"prompt\":25928,\"cached\":2496,\"keptFromPayload\":52}",
+    "apply at turn end (draft) {\"cut\":\"5abc90e1\",\"segments\":0}",
+    "warm check {\"warmMsgs\":54,\"matching\":54,\"full\":true}",
+    "first turn after compaction {\"ms\":5951,\"input\":4028,\"cacheRead\":25920,\"output\":75}",
+    "warmed {\"ms\":45468,\"prompt\":29857,\"cached\":2496,\"keptFromPayload\":60}",
+    "apply at turn end (draft) {\"cut\":\"bc208ce3\",\"segments\":1}",
+    "warm check {\"warmMsgs\":62,\"matching\":62,\"full\":true}",
+    "first turn after compaction {\"ms\":8726,\"input\":3849,\"cacheRead\":29856,\"output\":549}",
+    "warmed {\"ms\":39240,\"prompt\":32230,\"cached\":2496,\"keptFromPayload\":60}",
+    "warm check {\"warmMsgs\":62,\"matching\":62,\"full\":true}",
+    "first turn after compaction {\"ms\":2920,\"input\":1971,\"cacheRead\":32224,\"output\":48}",
+    "warmed {\"ms\":47792,\"prompt\":35090,\"cached\":2496,\"keptFromPayload\":58}",
+    "warm check {\"warmMsgs\":60,\"matching\":60,\"full\":true}",
+    "first turn after compaction {\"ms\":2532,\"input\":1233,\"cacheRead\":35072,\"output\":65}"
+   ],
+   "full": true,
+   "total_s": 1177,
+   "active_s": 1167,
+   "turns": 333,
+   "compactions": [
+    {
+     "wait_s": 37.0,
+     "mode": "prepared"
+    },
+    {
+     "wait_s": 12.8,
+     "mode": "prepared"
+    },
+    {
+     "wait_s": 27.4,
+     "mode": "prepared"
+    },
+    {
+     "wait_s": 22.7,
+     "mode": "prepared"
+    },
+    {
+     "wait_s": 19.3,
+     "mode": "prepared"
+    }
+   ],
+   "first_turn_after": [
+    {
+     "s": 2.2,
+     "input": 1259,
+     "cacheRead": 28480
+    },
+    {
+     "s": 4.9,
+     "input": 3229,
+     "cacheRead": 32832
+    },
+    {
+     "s": 2.9,
+     "input": 1849,
+     "cacheRead": 33952
+    },
+    {
+     "s": 3.0,
+     "input": 1971,
+     "cacheRead": 32224
+    },
+    {
+     "s": 2.6,
+     "input": 1233,
+     "cacheRead": 35072
+    }
+   ],
+   "facts": "8/8",
+   "tests": "OK"
+  },
+  {
+   "label": "small-67000",
+   "precompact_log": [
+    "warmed {\"ms\":48242,\"prompt\":29601,\"cached\":2496,\"keptFromPayload\":48}",
+    "apply at turn end (draft) {\"cut\":\"96a85be0\",\"segments\":1}",
+    "warm check {\"warmMsgs\":50,\"matching\":50,\"full\":true}",
+    "first turn after compaction {\"ms\":30397,\"input\":21892,\"cacheRead\":29600,\"output\":269}",
+    "warmed {\"ms\":34724,\"prompt\":33817,\"cached\":2496,\"keptFromPayload\":54}",
+    "warm check {\"warmMsgs\":56,\"matching\":56,\"full\":true}",
+    "first turn after compaction {\"ms\":1228,\"input\":323,\"cacheRead\":33792,\"output\":97}",
+    "warmed {\"ms\":57019,\"prompt\":33904,\"cached\":2496,\"keptFromPayload\":48}",
+    "warm check {\"warmMsgs\":50,\"matching\":50,\"full\":true}",
+    "first turn after compaction {\"ms\":11503,\"input\":7418,\"cacheRead\":33888,\"output\":269}",
+    "warmed {\"ms\":56661,\"prompt\":39059,\"cached\":2496,\"keptFromPayload\":54}",
+    "warm check {\"warmMsgs\":56,\"matching\":56,\"full\":true}",
+    "first turn after compaction {\"ms\":9531,\"input\":6067,\"cacheRead\":39040,\"output\":271}"
+   ],
+   "full": true,
+   "total_s": 600,
+   "active_s": 590,
+   "turns": 166,
+   "compactions": [
+    {
+     "wait_s": 36.9,
+     "mode": "prepared"
+    },
+    {
+     "wait_s": 2.5,
+     "mode": "prepared"
+    },
+    {
+     "wait_s": 17.7,
+     "mode": "prepared"
+    }
+   ],
+   "first_turn_after": [
+    {
+     "s": 1.3,
+     "input": 323,
+     "cacheRead": 33792
+    },
+    {
+     "s": 11.6,
+     "input": 7418,
+     "cacheRead": 33888
+    },
+    {
+     "s": 9.6,
+     "input": 6067,
+     "cacheRead": 39040
+    }
+   ],
+   "facts": "8/8",
+   "tests": "OK"
+  }
+ ],
+ "interactive": [
+  {
+   "label": "ia-base-1",
+   "mode": "interactive",
+   "think_s": 20.0,
+   "wall_s": 2215,
+   "user_wait_s": 611,
+   "median_latency_s": 5.5,
+   "worst3": [
+    {
+     "turns": 3,
+     "compaction_s": 94.6,
+     "first_turn_s": 1.0,
+     "first_cacheRead": 113152,
+     "first_input": 85,
+     "i": 65,
+     "latency_s": 102.2
+    },
+    {
+     "turns": 3,
+     "compaction_s": 0.0,
+     "first_turn_s": 47.3,
+     "first_cacheRead": 2496,
+     "first_input": 40286,
+     "i": 66,
+     "latency_s": 51.6
+    },
+    {
+     "turns": 7,
+     "compaction_s": 0.0,
+     "first_turn_s": 8.6,
+     "first_cacheRead": 2496,
+     "first_input": 8069,
+     "i": 0,
+     "latency_s": 18.7
+    }
+   ],
+   "turns": 248,
+   "compactions": [
+    {
+     "wait_s": 94.6,
+     "during": "prompt",
+     "at_prompt": 65
+    }
+   ],
+   "facts": "8/8",
+   "tests": "OK",
+   "precompact_log": []
+  },
+  {
+   "label": "ia-prep-1",
+   "mode": "interactive",
+   "think_s": 20.0,
+   "wall_s": 2124,
+   "user_wait_s": 521,
+   "median_latency_s": 5.9,
+   "worst3": [
+    {
+     "turns": 7,
+     "compaction_s": 0.0,
+     "first_turn_s": 8.7,
+     "first_cacheRead": 2496,
+     "first_input": 8069,
+     "i": 0,
+     "latency_s": 18.1
+    },
+    {
+     "turns": 4,
+     "compaction_s": 0.0,
+     "first_turn_s": 1.2,
+     "first_cacheRead": 103872,
+     "first_input": 87,
+     "i": 59,
+     "latency_s": 17.2
+    },
+    {
+     "turns": 4,
+     "compaction_s": 0.0,
+     "first_turn_s": 1.3,
+     "first_cacheRead": 108544,
+     "first_input": 86,
+     "i": 62,
+     "latency_s": 11.5
+    }
+   ],
+   "turns": 326,
+   "compactions": [],
+   "facts": "8/8",
+   "tests": "OK",
+   "precompact_log": [
+    "warmed {\"ms\":33865,\"prompt\":26627,\"cached\":2496,\"keptFromPayload\":66}",
+    "apply at turn end (draft) {\"cut\":\"d725f245\",\"segments\":1}",
+    "warm check {\"warmMsgs\":68,\"matching\":68,\"full\":true}",
+    "first turn after compaction {\"ms\":7525,\"input\":4658,\"cacheRead\":26624,\"output\":53}"
+   ]
+  },
+  {
+   "label": "ia-base-2",
+   "mode": "interactive",
+   "think_s": 20.0,
+   "wall_s": 2208,
+   "user_wait_s": 604,
+   "median_latency_s": 5.4,
+   "worst3": [
+    {
+     "turns": 4,
+     "compaction_s": 94.8,
+     "first_turn_s": 1.3,
+     "first_cacheRead": 113408,
+     "first_input": 93,
+     "i": 67,
+     "latency_s": 153.0
+    },
+    {
+     "turns": 6,
+     "compaction_s": 0.0,
+     "first_turn_s": 8.8,
+     "first_cacheRead": 2496,
+     "first_input": 8069,
+     "i": 0,
+     "latency_s": 16.7
+    },
+    {
+     "turns": 4,
+     "compaction_s": 0.0,
+     "first_turn_s": 1.0,
+     "first_cacheRead": 110336,
+     "first_input": 94,
+     "i": 65,
+     "latency_s": 7.9
+    }
+   ],
+   "turns": 293,
+   "compactions": [
+    {
+     "wait_s": 94.8,
+     "during": "prompt",
+     "at_prompt": 67
+    }
+   ],
+   "facts": "8/8",
+   "tests": "OK",
+   "precompact_log": []
+  },
+  {
+   "label": "ia-prep-2",
+   "mode": "interactive",
+   "think_s": 20.0,
+   "wall_s": 2089,
+   "user_wait_s": 485,
+   "median_latency_s": 5.4,
+   "worst3": [
+    {
+     "turns": 7,
+     "compaction_s": 0.0,
+     "first_turn_s": 8.7,
+     "first_cacheRead": 2496,
+     "first_input": 8069,
+     "i": 0,
+     "latency_s": 17.9
+    },
+    {
+     "turns": 4,
+     "compaction_s": 0.0,
+     "first_turn_s": 1.4,
+     "first_cacheRead": 103904,
+     "first_input": 97,
+     "i": 60,
+     "latency_s": 17.2
+    },
+    {
+     "turns": 3,
+     "compaction_s": 0.0,
+     "first_turn_s": 1.1,
+     "first_cacheRead": 102400,
+     "first_input": 91,
+     "i": 59,
+     "latency_s": 14.2
+    }
+   ],
+   "turns": 302,
+   "compactions": [],
+   "facts": "8/8",
+   "tests": "OK",
+   "precompact_log": [
+    "warmed {\"ms\":32102,\"prompt\":26206,\"cached\":2496,\"keptFromPayload\":60}",
+    "apply at turn end (draft) {\"cut\":\"b21b9271\",\"segments\":1}",
+    "warm check {\"warmMsgs\":62,\"matching\":62,\"full\":true}",
+    "first turn after compaction {\"ms\":9716,\"input\":4693,\"cacheRead\":26176,\"output\":280}"
+   ]
+  }
+ ]
+}

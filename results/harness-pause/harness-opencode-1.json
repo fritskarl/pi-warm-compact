@@ -1,0 +1,39 @@
+{
+ "label": "harness-opencode-1",
+ "harness": "opencode",
+ "machine": {
+  "chip": "Apple M3 Max",
+  "memory_gb": 128,
+  "gpu_cores": 40,
+  "macos": "27.3"
+ },
+ "harness_version": "1.19.6",
+ "wall_s": 1051,
+ "median_turn_gap_s": 1.2,
+ "requests": 557,
+ "main_turns": 554,
+ "compactions": [
+  {
+   "at_prompt_tokens": 100430,
+   "side_requests": 1,
+   "summary_s": 68.6,
+   "gap_before_first_after_s": 68.7,
+   "first_after_s": 34.68,
+   "first_after_prompt": 36686,
+   "first_after_cached": 7584,
+   "pause_s": 103.4
+  },
+  {
+   "at_prompt_tokens": 100001,
+   "side_requests": 1,
+   "summary_s": 66.8,
+   "gap_before_first_after_s": 66.8,
+   "first_after_s": 35.88,
+   "first_after_prompt": 37844,
+   "first_after_cached": 7584,
+   "pause_s": 102.7
+  }
+ ],
+ "facts": "8/8",
+ "tests_ok": true
+}

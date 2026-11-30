@@ -1,0 +1,10 @@
+{
+  "name": "pi-precompact",
+  "version": "0.1.0",
+  "description": "Background pre-compaction for pi with local models: no compaction pause, first turn after compaction is a prompt-cache hit.",
+  "keywords": ["pi-package", "pi", "compaction", "local-llm", "omlx", "mlx", "prompt-cache"],
+  "license": "MIT",
+  "type": "module",
+  "pi": { "extensions": ["./extensions/precompact.ts"] },
+  "files": ["extensions/", "README.md", "LICENSE", "CHANGELOG.md"]
+}

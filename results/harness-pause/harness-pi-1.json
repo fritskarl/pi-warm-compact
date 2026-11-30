@@ -1,0 +1,29 @@
+{
+ "label": "harness-pi-1",
+ "harness": "pi",
+ "machine": {
+  "chip": "Apple M3 Max",
+  "memory_gb": 128,
+  "gpu_cores": 40,
+  "macos": "27.3"
+ },
+ "harness_version": "1.7.0",
+ "wall_s": 683,
+ "median_turn_gap_s": 0.7,
+ "requests": 248,
+ "main_turns": 247,
+ "compactions": [
+  {
+   "at_prompt_tokens": 114783,
+   "side_requests": 1,
+   "summary_s": 88.9,
+   "gap_before_first_after_s": 88.9,
+   "first_after_s": 37.03,
+   "first_after_prompt": 33763,
+   "first_after_cached": 0,
+   "pause_s": 125.9
+  }
+ ],
+ "facts": "8/8",
+ "tests_ok": true
+}
