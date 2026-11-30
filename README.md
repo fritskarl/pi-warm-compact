@@ -85,6 +85,8 @@ It works with any OpenAI-compatible local server whose prefix cache can hold sev
 | `PI_PRECOMPACT_KEEP_TAIL` | 12000 | tokens kept verbatim after the summary |
 | `PI_PRECOMPACT_MAX_OUT` | 2000 | max summary tokens |
 | `PI_PRECOMPACT_LEAD` | 1.0 | how early to start (× measured preparation time) |
+| `PI_PRECOMPACT_TIMEOUT` | 300 | seconds before a background summary or warm-up request is given up; pi then compacts as usual |
+| `PI_PRECOMPACT_MIN_WINDOW` | 48000 | below this context window the extension stays off |
 | `PI_PRECOMPACT_DEBUG` | – | log file with timings and cache hits |
 
 ## Reproduce / benchmark your Mac
@@ -107,6 +109,7 @@ Pinned versions are in `bench/versions.env`. The workload (`workloads/docstrings
 ## Limitations
 
 - Measured on one machine (M3 Max) and three models so far. That's why the benchmark exists.
+- Only measured with a 128K context window. Below 48K the extension stays off. Small windows are a problem for pi itself: with its defaults (keep 20K recent tokens, reserve 16K), compaction frees too little on a 24–32K window, and near the edge pi lowers `max_tokens` to as little as 1, so the model stops after one token (found by [pi-context-thrift](https://github.com/ganzuul/pi-context-thrift), FINDINGS §10). For small windows, lower pi's `keepRecentTokens` / `reserveTokens` or use a larger window.
 - Interactive numbers come from a simulated user (fixed 20 s think time), not real people.
 - Autonomous gains varied from 5% to 30% between runs; the samples are small (2–4 runs per setup). The reliable win is the removed pause.
 - The step 1 model's own benefit (behaviour in pi) isn't measured by this benchmark; on this task it was about as fast as stock Inkling.

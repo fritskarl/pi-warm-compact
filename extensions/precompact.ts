@@ -39,6 +39,12 @@ const MERGE_FRACTION = Number(process.env.PI_PRECOMPACT_MERGE ?? 0.12);
 // tail is back to ~KEEP_TAIL (smaller warm-up, smaller context after compaction).
 const FINAL_MIN_SEGMENT = Number(process.env.PI_PRECOMPACT_FINAL_MIN ?? 2_000);
 const MIN_WINDOW = Number(process.env.PI_PRECOMPACT_MIN_WINDOW ?? 48_000);
+// Deadline per background request (summary or warm-up). pi's own summary call has no timeout; without one, a request
+// the server never finishes would keep `running` set for the rest of the session (no more precompact) and make every
+// later compaction wait the 150 s cap below. A cached summary takes ~35 s on an M3 Max.
+const REQUEST_TIMEOUT_MS = Number(process.env.PI_PRECOMPACT_TIMEOUT ?? 300) * 1000;
+const deadline = (signal?: AbortSignal) =>
+	signal ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 // Chunk size of the cold fallback (summarizing without the prefix cache).
 const CHUNK_TOKENS: Record<string, number> = {};
 const DEFAULT_CHUNK = Number(process.env.PI_PRECOMPACT_CHUNK ?? 24_000);
@@ -187,7 +193,7 @@ export default function (pi: any) {
 		const res = await ctx.modelRegistry.complete(
 			b.model,
 			{ messages: [{ role: "user", content: [{ type: "text", text }], timestamp: Date.now() }] },
-			{ maxTokens: 4096, signal, cacheRetention: "none" },
+			{ maxTokens: 4096, signal: deadline(signal), cacheRetention: "none" },
 		);
 		const out = (res?.content ?? [])
 			.filter((c: any) => c?.type === "text")
@@ -240,7 +246,7 @@ export default function (pi: any) {
 			if (auth.apiKey) headers.Authorization = `Bearer ${auth.apiKey}`;
 		}
 		const t0 = Date.now();
-		const r = await fetch(`${String(ctx.model.baseUrl).replace(/\/$/, "")}/chat/completions`, { method: "POST", headers, body: JSON.stringify(body), signal });
+		const r = await fetch(`${String(ctx.model.baseUrl).replace(/\/$/, "")}/chat/completions`, { method: "POST", headers, body: JSON.stringify(body), signal: deadline(signal) });
 		if (!r.ok) throw new Error(`cached segment HTTP ${r.status}`);
 		const d: any = await r.json();
 		const msg = d?.choices?.[0]?.message ?? {};
@@ -306,7 +312,7 @@ export default function (pi: any) {
 	}
 
 	async function postJson(ctx: any, body: any, signal?: AbortSignal) {
-		const r = await fetch(`${String(ctx.model.baseUrl).replace(/\/$/, "")}/chat/completions`, { method: "POST", headers: await requestHeaders(ctx), body: JSON.stringify(body), signal });
+		const r = await fetch(`${String(ctx.model.baseUrl).replace(/\/$/, "")}/chat/completions`, { method: "POST", headers: await requestHeaders(ctx), body: JSON.stringify(body), signal: deadline(signal) });
 		if (!r.ok) throw new Error(`HTTP ${r.status}`);
 		return (await r.json()) as any;
 	}
