@@ -24,6 +24,17 @@ M3 Max (40-core GPU, 128 GB), oMLX 0.8.5 + Splash, 128K context, the `bench/` wo
 
 From stock Inkling + pi to the full setup, the whole task went from a median of 780 s to 508 s (−35%). **Almost all of that comes from the extension.** On this task both models finish correctly, and the speed difference between the two models is within run-to-run noise (±100 s). In earlier development runs on our own pi setup (4 pairs, step 1 model) the autonomous gain was only −5% (735 → 700 s). So expect anywhere from 5% to 30% for autonomous runs; the samples are small.
 
+**With harness-hub's final pi adapter** ([v3-Fast-pi-final-oQ4e](https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e)), thinking `high`, 2 runs per cell, the step 1 model rerun alongside:
+
+| | pi | pi + precompact |
+|---|---:|---:|
+| Step 1 model | 678 / 700 s | 601 / 631 s |
+| Final-adapter model | 682 / 475 s ¹ | 730 / 601 s |
+| Agent stopped at compaction | 86–93 s | 0 s |
+| First turn after compaction | 37–43 s | 10–17 s |
+
+The extension behaves the same with the new adapter: no pause, and a 2–4× faster first turn after compaction. When both models take the same approach, they are equally fast (about 245 turns, 49K output tokens, 2.4–3.0 s per turn). ¹ In 2 of its 6 runs, including one at thinking `low`, the final-adapter model added the docstrings with about 85 bash commands instead of 80 separate edits: 166 turns, about 24K output tokens, about 480 s, and still 8/8 with all tests passing. That fits harness-hub's claim of fewer output tokens, but with 6 runs it's a hint. Run-to-run noise on this task is about ±10%.
+
 **Interactive** (simulated user, 81 prompts, 20 s think time, step 1 model, 2 runs each):
 
 | | pi | pi + precompact |
@@ -87,7 +98,7 @@ bench/server.sh start   # oMLX on 127.0.0.1:8010 (never autostarts; bench/server
 bench/suite.sh          # 3 autonomous + 2 interactive pairs, ~4.5 h on an M3 Max
 ```
 
-Optional: `INCLUDE_STOCK=1 bench/setup.sh` plus `STOCK_PAIRS=2 bench/suite.sh` adds the stock model, and `bench/harness_pause.py --harness pi|pi-precompact|hermes|opencode` measures the pause per harness.
+Optional: `INCLUDE_STOCK=1 bench/setup.sh` plus `STOCK_PAIRS=2 bench/suite.sh` adds the stock model, `INCLUDE_V4=1 bench/setup.sh` plus `bench/run.py --model v4 --thinking high` runs the final-adapter model, and `bench/harness_pause.py --harness pi|pi-precompact|hermes|opencode` measures the pause per harness.
 
 Results land in `results/<chip>-<gpu cores>-<memory>/` and `results/SUMMARY.md`. **Please open a PR with your results folder**, especially from M4/M5 Pro/Max/Ultra machines. Requirements: Apple Silicon, macOS 15+, ≥48 GB memory recommended, Homebrew, Node 22.19+. M1/M2 need `splash-m1`.
 
@@ -95,7 +106,7 @@ Pinned versions are in `bench/versions.env`. The workload (`workloads/docstrings
 
 ## Limitations
 
-- Measured on one machine (M3 Max) and two models so far. That's why the benchmark exists.
+- Measured on one machine (M3 Max) and three models so far. That's why the benchmark exists.
 - Interactive numbers come from a simulated user (fixed 20 s think time), not real people.
 - Autonomous gains varied from 5% to 30% between runs; the samples are small (2–4 runs per setup). The reliable win is the removed pause.
 - The step 1 model's own benefit (behaviour in pi) isn't measured by this benchmark; on this task it was about as fast as stock Inkling.

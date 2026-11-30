@@ -23,9 +23,10 @@ ap.add_argument("--think", type=float, default=20)
 ap.add_argument("--nmod", type=int, default=80)
 ap.add_argument("--workload", default="docstrings-80")
 ap.add_argument("--thinking", default="low")
-ap.add_argument("--model", choices=["main", "stock"], default="main")
+ap.add_argument("--model", choices=["main", "stock", "v4"], default="main")
 a = ap.parse_args()
-REPO, REV = (V["MODEL_REPO"], V["MODEL_REVISION"]) if a.model == "main" else (V["STOCK_MODEL_REPO"], V["STOCK_MODEL_REVISION"])
+REPO, REV = {"main": (V["MODEL_REPO"], V["MODEL_REVISION"]), "stock": (V["STOCK_MODEL_REPO"], V["STOCK_MODEL_REVISION"]),
+             "v4": (V["V4_MODEL_REPO"], V["V4_MODEL_REVISION"])}[a.model]
 MODEL = "bench/" + REPO.split("/", 1)[1]
 label = a.label or f"{a.mode}-{os.path.basename(a.variant).replace('.ts', '')}-{int(time.time())}"
 
@@ -151,7 +152,9 @@ for x in [x for x in pc if x["event"] == "first turn after compaction"]:
 notes = open(f"{W}/NOTES.md").read() if os.path.exists(f"{W}/NOTES.md") else ""
 facts = json.load(open(f"{W}/facts.json"))["facts"]
 tests = subprocess.run("python3 -m unittest discover -s tests -t . 2>&1 | tail -1", shell=True, cwd=W, capture_output=True, text=True).stdout.strip()
-r = {"label": label, "mode": a.mode, "model": a.model, "variant": os.path.basename(a.variant), "workload": a.workload, "machine": M,
+out_tok = sum(((ev.get("message") or {}).get("usage") or {}).get("output", 0) for _, ev in events
+              if ev.get("type") == "message_end" and (ev.get("message") or {}).get("role") == "assistant")
+r = {"label": label, "mode": a.mode, "model": a.model, "thinking": a.thinking, "output_tokens": out_tok, "variant": os.path.basename(a.variant), "workload": a.workload, "machine": M,
      "turns": len(turns), "active_s": round(turns[-1] - turns[0]) if turns else 0, "wall_s": round(time.time() - t0),
      "s_per_turn": round((turns[-1] - turns[0]) / max(1, len(turns) - 1), 2) if turns else None,
      "compactions": comps, "facts": f"{sum(f in notes for f in facts)}/{len(facts)}", "tests_ok": tests == "OK",

@@ -11,14 +11,14 @@ for d in sorted(glob.glob(f"{ROOT}/results/*/")):
     if not rs: continue
     m = rs[0]["machine"]
     out.append(f"\n### {m['chip']}, {m['gpu_cores']}-core GPU, {m['memory_gb']} GB (macOS {m['macos']})\n")
-    out.append("| mode | variant | runs | active s (median, range) | s/turn | wait at compaction s | first turn after s | cache read first turn | user wait s (interactive) | max prompt latency s | facts | tests |")
-    out.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
-    for model, mode in [(mo, md) for mo in ("main", "stock") for md in ("autonomous", "interactive")]:
-        for v in sorted({r["variant"] for r in rs if r["mode"] == mode and r.get("model", "main") == model}, key=lambda x: (x != "base", x)):
-            g = [r for r in rs if r["mode"] == mode and r["variant"] == v and r.get("model", "main") == model]
+    out.append("| mode | variant | runs | turns (median) | output tokens (median) | active s (median, range) | s/turn | wait at compaction s | first turn after s | cache read first turn | user wait s (interactive) | max prompt latency s | facts | tests |")
+    out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for model, mode, th in [(mo, md, t) for mo in ("main", "stock", "v4") for t in ("low", "medium", "high") for md in ("autonomous", "interactive")]:
+        for v in sorted({r["variant"] for r in rs if r["mode"] == mode and r.get("model", "main") == model and r.get("thinking", "low") == th}, key=lambda x: (x != "base", x)):
+            g = [r for r in rs if r["mode"] == mode and r["variant"] == v and r.get("model", "main") == model and r.get("thinking", "low") == th]
             c = [x for r in g for x in r["compactions"]]
             out.append("| " + " | ".join(str(x) for x in [
-                mode + ("" if model == "main" else " (stock model)"), v, len(g), f"{med([r['active_s'] for r in g])} ({rng([r['active_s'] for r in g])})",
+                mode + ("" if model == "main" else f" ({model} model)") + ("" if th == "low" else f", thinking {th}"), v, len(g), med([r["turns"] for r in g]), med([r["output_tokens"] for r in g if "output_tokens" in r]) or "-", f"{med([r['active_s'] for r in g])} ({rng([r['active_s'] for r in g])})",
                 med([r["s_per_turn"] for r in g]), med([x["wait_s"] for x in c if x["wait_s"] is not None]),
                 med([x["first_turn_after_s"] for x in c if x["first_turn_after_s"] is not None]),
                 med([x["first_turn_cache_read"] for x in c if x.get("first_turn_cache_read") is not None]),

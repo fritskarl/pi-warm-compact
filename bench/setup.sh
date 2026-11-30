@@ -56,10 +56,11 @@ dl() { # repo revision
 dl "$MODEL_REPO" "$MODEL_REVISION"
 dl "$DRAFT_REPO" "$DRAFT_REVISION"
 [[ -n ${INCLUDE_STOCK:-} ]] && dl "$STOCK_MODEL_REPO" "$STOCK_MODEL_REVISION"
+[[ -n ${INCLUDE_V4:-} ]] && dl "$V4_MODEL_REPO" "$V4_MODEL_REVISION"
 
 # --- oMLX config (its own base path)
 O=$BENCH_HOME/omlx; mkdir -p "$O/cache" "$O/logs"
-MODEL_ID=${MODEL_REPO#*/}; STOCK_ID=${STOCK_MODEL_REPO#*/}
+MODEL_ID=${MODEL_REPO#*/}; STOCK_ID=${STOCK_MODEL_REPO#*/}; V4_ID=${V4_MODEL_REPO#*/}
 cat > "$O/settings.json" <<EOF
 {
  "version": "1.0",
@@ -78,6 +79,9 @@ cat > "$O/model_settings.json" <<EOF
   "is_default": true},
   "$STOCK_ID": {
   "max_context_window": 131072, "temperature": 0.6, "top_p": 1.0, "top_k": 0,
+  "external_engine": "splash", "mtp_enabled": false, "specprefill_enabled": false, "turboquant_kv_enabled": false},
+  "$V4_ID": {
+  "max_context_window": 131072, "temperature": 0.6, "top_p": 1.0, "top_k": 0,
   "external_engine": "splash", "mtp_enabled": false, "specprefill_enabled": false, "turboquant_kv_enabled": false}}}
 EOF
 
@@ -95,10 +99,13 @@ cat > "$A/models.json" <<EOF
     "thinkingLevelMap": {"off": "none", "minimal": "minimal", "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max"}},
    {"id": "$STOCK_ID", "name": "Inkling 2 Mini stock (bench)", "reasoning": true, "input": ["text"],
     "contextWindow": 131072, "maxTokens": 32768, "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
+    "thinkingLevelMap": {"off": "none", "minimal": "minimal", "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max"}},
+   {"id": "$V4_ID", "name": "Inkling 2 Mini pi-final (bench)", "reasoning": true, "input": ["text"],
+    "contextWindow": 131072, "maxTokens": 32768, "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
     "thinkingLevelMap": {"off": "none", "minimal": "minimal", "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max"}}]}}}
 EOF
 cat > "$A/settings.json" <<EOF
-{"defaultProvider": "bench", "defaultModel": "$MODEL_ID", "enabledModels": ["bench/$MODEL_ID", "bench/$STOCK_ID"], "defaultThinkingLevel": "low",
+{"defaultProvider": "bench", "defaultModel": "$MODEL_ID", "enabledModels": ["bench/$MODEL_ID", "bench/$STOCK_ID", "bench/$V4_ID"], "defaultThinkingLevel": "low",
  "retry": {"enabled": true, "maxRetries": 30, "baseDelayMs": 3000, "maxAgentDelayMs": 120000}}
 EOF
 
