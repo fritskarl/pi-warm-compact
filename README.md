@@ -57,6 +57,19 @@ In autonomous runs on a single GPU, the background summary and warm-up compete w
 
 Whole-task times differ a lot between harnesses (pi 683 s, OpenCode 1051 s, Hermes 2085 s) for reasons that have nothing to do with compaction (prompt size, tool format, number of turns), so I don't compare those. This extension is pi-only; the same approach should work for any harness that compacts.
 
+**On a 16 GB RTX 5060 Ti with llama.cpp.** pi on the Mac, the model server on a Linux PC with an RTX 5060 Ti 16 GB (PCIe 3.0 x8): llama.cpp b12898, 128K context, `-ub 512`, q8_0 K/V, `--cache-ram 32768`, thinking `high`, the final-adapter model. One run per cell, so treat these as a first look:
+
+| | pi | pi + warm-compact | pi + warm-compact, DFlash 2 drafter |
+|---|---:|---:|---:|
+| Model file | IQ3_M, 12.0 GiB | IQ3_M, 12.0 GiB | 10.3 GiB mixed build ² |
+| Agent stopped at compaction | 92.9 s | 0 s | 0 s |
+| First turn after compaction | 34.8 s (nothing from cache) | 15.4 s (16.7K from cache) | 10.6 s (16.4K from cache) |
+| Summary from cache | – | 45 s (102.7K of 102.9K tokens cached) | 40 s (103.1K of 103.4K cached) |
+| Seconds per turn | 5.3 ¹ | 5.3 | **3.4** |
+| Facts kept / tests passing | 8/8, all | 8/8, all | 8/8, all |
+
+¹ That run took the bash shortcut (166 turns, ~24K output tokens), so its whole-task time isn't comparable; per turn it is. ² The same checkpoint with a per-layer quantization map (KL 0.027 against its source; the IQ3_M is 0.023), small enough to leave room for the DFlash 2 drafter (Q8_0, 0.5 GiB) at 128K: 15.4 of 16 GB in use. The drafter is what closes most of the gap with the Mac (2.4–3.0 s per turn): on code it reached 169 t/s with 93% of drafted tokens accepted. llama.cpp keeps both branches of the cache as warm-compact needs them: after a 125K-token prompt, the summary request processed 23 new tokens, the agent's next turn 10, and after the warm-up the agent's prompt came back from `--cache-ram` with 15.
+
 ## Why pi's compaction is slow on local models
 
 When pi compacts, the agent stops while the model reads the whole history (~110K tokens) and writes a summary. That already takes over a minute on a Mac. Then the next request starts with a brand-new prompt (system prompt + summary + recent messages). That prompt isn't in the server's cache, so the first turn re-reads ~30–40K tokens from scratch.
@@ -79,7 +92,7 @@ The idea of asynchronous, append-only compaction comes from Microsoft's *Compact
 pi install git:github.com/fritskarl/pi-warm-compact
 ```
 
-It works with any OpenAI-compatible local server whose prefix cache can hold several branches of the same prefix at once (the summary request and the agent's next turn both extend the same prompt). oMLX/Splash and llama.cpp-style block caches can do this. Engines that keep a single cache per conversation and reset it on any change would lose the agent's cache to the summary request, so this extension would make them slower. Tested with oMLX 0.8.5 and the Splash engine. It only acts on `openai-completions` providers and does nothing for cloud providers.
+It works with any OpenAI-compatible local server whose prefix cache can hold several branches of the same prefix at once (the summary request and the agent's next turn both extend the same prompt). oMLX/Splash and llama.cpp (with its context checkpoints and `--cache-ram` prompt cache) can do this. Engines that keep a single cache per conversation and reset it on any change would lose the agent's cache to the summary request, so this extension would make them slower: Strata 0.2.23's Inkling engine is one today (see [Strata #7336](https://github.com/Niko1221/Strata/issues/7336) and [#7620](https://github.com/Niko1221/Strata/issues/7620)). Tested with oMLX 0.8.5 + the Splash engine, and llama.cpp b12898. It only acts on `openai-completions` providers and does nothing for cloud providers.
 
 | Env var | Default | Meaning |
 |---|---|---|
