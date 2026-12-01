@@ -121,6 +121,18 @@ Pinned versions are in `bench/versions.env`. The workload (`workloads/docstrings
 - The step 1 model's own benefit (behaviour in pi) isn't measured by this benchmark; on this task it was about as fast as stock Inkling.
 - It depends on pi internals (summary rendering, `turn_end` entries) as of pi 1.7.0.
 
+## Related work
+
+We came up with the summary-from-the-cache idea independently while working on the compaction pause (late November 2026). Others got there earlier, with different goals:
+
+- **[pi-cached-compaction](https://github.com/nicobailon/pi-cached-compaction)** (Nico Bailon, October 2026) sends pi's conversation byte for byte plus one summary instruction, so a cloud provider reads it at the cache price. Its goal is cost, and it runs at compaction time, so the agent still waits for the summary. **[pi-cache-keeper](https://github.com/ngvoicu/pi-cache-keeper)** is a fork that adds an earlier threshold, compacting just before a cloud cache expires, keeping the cache warm during breaks and a fallback model.
+- **[patlux/pi-precompact](https://github.com/patlux/pi-precompact)** runs pi's own compaction early, in the background, and hands the result to pi at its threshold. It works with any provider, but doesn't reuse the prompt cache or warm the next prompt.
+- **Microsoft's CompactionBench / APEC** (asynchronous, append-only compaction), see *How it works* above.
+
+What this extension adds for local models: the summary is written **in the background** from the cache while the agent keeps working, the exact post-compaction prompt is **pre-warmed** so the first turn after compaction is a cache hit, and the compaction is applied at a turn boundary without interrupting the running turn. Together that removes the pause, not just its cost.
+
+A side effect all cache-based summaries share: the summarizer sees the full tool output already in the conversation, not pi's 2,000-character cut of it.
+
 ## License
 
 MIT
