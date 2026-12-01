@@ -1,5 +1,5 @@
-// pi-precompact: background pre-compaction for pi with a local model server (oMLX / Splash, llama.cpp-style
-// prefix caches). The compaction pause disappears and the first turn after compaction is a prompt-cache hit.
+// pi-warm-compact (formerly fritskarl/pi-precompact): background compaction for pi with a local model server
+// (oMLX / Splash, llama.cpp). The compaction pause disappears and the first turn after compaction is a prompt-cache hit.
 //
 // How it works
 //  1. pi's last request body is captured (before_provider_request). Once the context passes an adaptive point before
@@ -18,54 +18,84 @@
 // models (recurrent + attention layers) only reuse an EXACT earlier prompt + appended text, so this extension never
 // truncates or edits a cached prompt; it only appends to it.
 //
-// Knobs (env): PI_NO_PRECOMPACT=1 (off), PI_PRECOMPACT_DEBUG=<log file>, PI_PRECOMPACT_KEEP_TAIL (12000 tokens kept
-// verbatim), PI_PRECOMPACT_MAX_OUT (2000 summary tokens), PI_PRECOMPACT_LEAD (1.0), PI_PRECOMPACT_PREP_SECONDS (90,
-// first guess of how long summary + warm-up take), PI_PRECOMPACT_BACKENDS ("provider/model,..." for the cold
-// fallback; default: the current model).
+// Knobs (env): PI_NO_WARM_COMPACT=1 (off), PI_WARM_COMPACT_DEBUG=<log file>, PI_WARM_COMPACT_KEEP_TAIL (12000 tokens
+// kept verbatim), PI_WARM_COMPACT_MAX_OUT (2000 summary tokens), PI_WARM_COMPACT_LEAD (1.0),
+// PI_WARM_COMPACT_PREP_SECONDS (90, first guess of how long summary + warm-up take), PI_WARM_COMPACT_BACKENDS
+// ("provider/model,..." for the cold fallback; default: the current model). The old PI_PRECOMPACT_* / PI_NO_PRECOMPACT
+// names still work. In pi: /warm-compact status|on|off|reset.
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { homedir } from "node:os";
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import { convertToLlm, estimateTokens, serializeConversation } from "@earendil-works/pi-coding-agent";
+
+const env = (k: string) => process.env[`PI_WARM_COMPACT_${k}`] ?? process.env[`PI_PRECOMPACT_${k}`];
+const STATUS = "warm-compact";
+// Turned off for this pi process by /warm-compact off, or paused after repeated failures.
+let disabled = false;
+const off = () => disabled || process.env.PI_NO_WARM_COMPACT === "1" || process.env.PI_NO_PRECOMPACT === "1";
+// pi versions whose internals (summary rendering, turn_end compaction entries) this was tested against.
+const TESTED_PI = /^1\.7\./;
+function piVersion(): string | undefined {
+	try {
+		const req = createRequire(import.meta.url);
+		let dir = dirname(req.resolve("@earendil-works/pi-coding-agent"));
+		for (let i = 0; i < 5; i++, dir = dirname(dir)) {
+			try {
+				const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+				if (pkg?.name === "@earendil-works/pi-coding-agent") return String(pkg.version);
+			} catch {}
+		}
+	} catch {}
+	return undefined;
+}
+// A prepared compaction is only applied when the warmed post-compaction prompt is at most this fraction of pi's
+// threshold, so pi does not hit its threshold again right after (it would compact twice).
+const MAX_AFTER_FRACTION = Number(env("MAX_AFTER") ?? 0.85);
+// Pause background work after this many failures in a row (until the next successful compaction or /warm-compact on).
+const MAX_FAILURES = Number(env("MAX_FAILURES") ?? 2);
 
 // START / PREP are fractions of pi's own compaction threshold (window - reserveTokens), so we compact about as
 // often as pi would, just earlier and without the pause.
-const START_FRACTION = Number(process.env.PI_PRECOMPACT_START ?? 0.5);
-const KEEP_TAIL_TOKENS = Number(process.env.PI_PRECOMPACT_KEEP_TAIL ?? 12_000);
-const MAX_SUMMARY_FRACTION = Number(process.env.PI_PRECOMPACT_MAX_SUMMARY ?? 0.3);
+const START_FRACTION = Number(env("START") ?? 0.5);
+const KEEP_TAIL_TOKENS = Number(env("KEEP_TAIL") ?? 12_000);
+const MAX_SUMMARY_FRACTION = Number(env("MAX_SUMMARY") ?? 0.3);
 // When the (append-only) summary would exceed this fraction of pi's threshold, the final segment instead writes one
 // condensed summary of the whole session (also from the prompt cache) that replaces the earlier summary.
-const MERGE_FRACTION = Number(process.env.PI_PRECOMPACT_MERGE ?? 0.12);
+const MERGE_FRACTION = Number(env("MERGE") ?? 0.12);
 // Right before warming, summarize what accumulated since the last segment if it is at least this big, so the kept
 // tail is back to ~KEEP_TAIL (smaller warm-up, smaller context after compaction).
-const FINAL_MIN_SEGMENT = Number(process.env.PI_PRECOMPACT_FINAL_MIN ?? 2_000);
-const MIN_WINDOW = Number(process.env.PI_PRECOMPACT_MIN_WINDOW ?? 48_000);
+const FINAL_MIN_SEGMENT = Number(env("FINAL_MIN") ?? 2_000);
+const MIN_WINDOW = Number(env("MIN_WINDOW") ?? 48_000);
 // Deadline per background request (summary or warm-up). pi's own summary call has no timeout; without one, a request
-// the server never finishes would keep `running` set for the rest of the session (no more precompact) and make every
-// later compaction wait the 150 s cap below. A cached summary takes ~35 s on an M3 Max.
-const REQUEST_TIMEOUT_MS = Number(process.env.PI_PRECOMPACT_TIMEOUT ?? 300) * 1000;
+// the server never finishes would keep `running` set for the rest of the session (no more background work) and make
+// every later compaction wait. A cached summary takes ~35 s on an M3 Max. One background job (summary + warm-up) also
+// has a total deadline of twice this; session_before_compact waits at most for what is left of it (and never > 150 s).
+const REQUEST_TIMEOUT_MS = Number(env("TIMEOUT") ?? 300) * 1000;
 const deadline = (signal?: AbortSignal) =>
 	signal ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 // Chunk size of the cold fallback (summarizing without the prefix cache).
 const CHUNK_TOKENS: Record<string, number> = {};
-const DEFAULT_CHUNK = Number(process.env.PI_PRECOMPACT_CHUNK ?? 24_000);
+const DEFAULT_CHUNK = Number(env("CHUNK") ?? 24_000);
 // Cached segments: re-send pi's exact last request (fully in the server's prefix cache) + one "summarize up to X"
 // message, so the server only has to WRITE the summary instead of re-reading the history. Only for the main model's own
 // server (oMLX/Splash). Measured: 10.6K of 10.6K prompt tokens from cache, 1.5 s instead of 14 s.
-const CACHED = process.env.PI_PRECOMPACT_CACHED !== "0";
-const CACHED_MIN_SEGMENT = Number(process.env.PI_PRECOMPACT_MIN_SEGMENT ?? 12_000);
+const CACHED = env("CACHED") !== "0";
+const CACHED_MIN_SEGMENT = Number(env("MIN_SEGMENT") ?? 12_000);
 // Apply a ready summary early, at an idle moment (interactive only), once usage passes this fraction. 0 = off.
-const APPLY_FRACTION = Number(process.env.PI_PRECOMPACT_APPLY ?? 0);
+const APPLY_FRACTION = Number(env("APPLY") ?? 0);
 // Prepared route: once usage passes PREP_FRACTION, freeze a cut point, build the final summary, WARM the exact
 // post-compaction request in the server cache, then compact ourselves at the next turn boundary. The compaction is
 // then instant and pi's first request afterwards is a full cache hit. 0 = off.
-const PREP_FRACTION = Number(process.env.PI_PRECOMPACT_PREP ?? 0.7);
+const PREP_FRACTION = Number(env("PREP") ?? 0.7);
 // Apply a prepared summary only once usage is within this fraction of pi's threshold.
-const APPLY_MARGIN = Number(process.env.PI_PRECOMPACT_APPLY_MARGIN ?? 0.05);
+const APPLY_MARGIN = Number(env("APPLY_MARGIN") ?? 0.05);
 // pi's rendering of a compaction summary in the LLM context (core/messages.js, pi 1.7.0).
 const SUMMARY_PREFIX = "The conversation history before this point was compacted into the following summary:\n\n<summary>\n";
 const SUMMARY_SUFFIX = "\n</summary>";
 import { appendFileSync } from "node:fs";
-const DEBUG_FILE = process.env.PI_PRECOMPACT_DEBUG; // e.g. /tmp/precompact.log
+const DEBUG_FILE = env("DEBUG"); // e.g. /tmp/warm-compact.log
 function dbg(...a: any[]) {
 	if (!DEBUG_FILE) return;
 	try { appendFileSync(DEBUG_FILE, `[${new Date().toISOString()}] ${a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ")}\n`); } catch {}
@@ -157,8 +187,11 @@ export default function (pi: any) {
 	let lastPayload: { provider: string; payload: any } | null = null;
 	let lastHeaders: Record<string, string> = {};
 	let abort: AbortController | null = null;
+	let failures = 0; // background failures in a row; at MAX_FAILURES background work pauses
+	let jobEnd = 0; // total deadline (ms) of the running background job
 
-	const reset = () => {
+	const reset = (why = "") => {
+		if (prepared) dbg("discarded prepared compaction", { why, cut: prepared.cutEntryId, segments: prepared.segments, warmTokens: prepared.warmTokens });
 		gen++;
 		preparing = false;
 		abort?.abort();
@@ -169,8 +202,34 @@ export default function (pi: any) {
 		state = { baseCompactionId: "", baseSummary: undefined, firstEntryId: "", coveredEntryIds: [], lastCovered: null, segments: [], mergedBase: undefined };
 	};
 
+	// Hash of the branch up to and including `cutId`: if anything before the cut changed (tree navigation, fork, an
+	// edited or removed entry), a prepared summary no longer describes the context and must not be applied.
+	function branchKey(ctx: any, cutId: string): string | null {
+		const branch: any[] = ctx.sessionManager?.getBranch?.() ?? [];
+		const k = branch.findIndex((x) => x?.id === cutId);
+		if (k < 0) return null;
+		const h = createHash("sha256");
+		for (let i = 0; i <= k; i++) h.update(`${branch[i]?.id ?? ""}|${branch[i]?.type ?? ""}\n`);
+		return h.digest("hex");
+	}
+
+	// Whether prepared compaction `p` still matches the current session and is small enough to be worth applying.
+	function canApply(ctx: any, p: any): boolean {
+		if (p.baseCompactionId !== state.baseCompactionId) return false;
+		const key = branchKey(ctx, p.cutEntryId);
+		if (!key || key !== p.branchKey) { reset("branch changed"); return false; }
+		if (p.warmTokens && p.warmTokens > MAX_AFTER_FRACTION * piThreshold(ctx)) { reset("summary + kept tail too big"); return false; }
+		return true;
+	}
+
+	function failed(what: string, e?: any) {
+		failures++;
+		dbg("failure", { what, failures, error: e ? String(e?.message ?? e) : undefined });
+		if (failures >= MAX_FAILURES) dbg("paused after repeated failures", { failures });
+	}
+
 	async function pickBackend(ctx: any): Promise<Backend | null> {
-		const wanted = (process.env.PI_PRECOMPACT_BACKENDS ?? `${ctx?.model?.provider ?? ""}/${ctx?.model?.id ?? ""}`)
+		const wanted = (env("BACKENDS") ?? `${ctx?.model?.provider ?? ""}/${ctx?.model?.id ?? ""}`)
 			.split(",")
 			.map((s: string) => s.trim())
 			.filter(Boolean);
@@ -234,10 +293,10 @@ export default function (pi: any) {
 			`up to and including the message that begins with:\n«${endSnip}»\n` +
 			`Do not summarize anything before or after that part.\n\nWrite it concisely as markdown with these headings (omit empty ones):\n${SEGMENT_PROMPT.split("(omit empty ones):\n")[1]}`;
 		const { stream: _s, stream_options: _so, ...base } = lastPayload.payload;
-		const body = { ...base, messages: [...(lastPayload.payload.messages ?? []), { role: "user", content: ask }], max_completion_tokens: Number(process.env.PI_PRECOMPACT_MAX_OUT ?? 2000), stream: false }; // keep pi's reasoning_effort: the template puts it right after the system prompt, changing it = cache miss
+		const body = { ...base, messages: [...(lastPayload.payload.messages ?? []), { role: "user", content: ask }], max_completion_tokens: Number(env("MAX_OUT") ?? 2000), stream: false }; // keep pi's reasoning_effort: the template puts it right after the system prompt, changing it = cache miss
 		// Optional greedy summary (sampling params are not part of the prompt, so the prefix cache still hits). Greedy
 		// decoding raises speculative-draft acceptance (DFlash2), which makes the summary faster.
-		if (process.env.PI_PRECOMPACT_SUMMARY_TEMP !== undefined) (body as any).temperature = Number(process.env.PI_PRECOMPACT_SUMMARY_TEMP);
+		if (env("SUMMARY_TEMP") !== undefined) (body as any).temperature = Number(env("SUMMARY_TEMP"));
 		// Same headers pi used for its own request (auth included); drop transport-specific ones.
 		const headers: Record<string, string> = { "Content-Type": "application/json" };
 		for (const [k, v] of Object.entries(lastHeaders)) if (v != null && !/^(content-length|host|accept-encoding|connection)$/i.test(k)) headers[k] = String(v);
@@ -331,7 +390,7 @@ export default function (pi: any) {
 			const todoTokens = todo.reduce((s, x) => s + msgTokens(x.msg), 0);
 			const merge = summaryTokens() + 600 > MERGE_FRACTION * piThreshold(ctx);
 			if (todo.length && (todoTokens >= FINAL_MIN_SEGMENT || merge)) {
-				const seg = await cachedSegment(ctx, todo, items[tc], signal, merge).catch((e) => { dbg("final segment failed", String(e?.message ?? e)); return null; });
+				const seg = await cachedSegment(ctx, todo, items[tc], signal, merge).catch((e) => { if (!signal.aborted) failed("final segment", e); return null; });
 				if (signal.aborted || gen !== myGen) return;
 				if (seg) {
 					if (merge) { state.mergedBase = seg.text; state.segments = []; }
@@ -361,8 +420,13 @@ export default function (pi: any) {
 		if (signal.aborted || gen !== myGen) return;
 		dbg("warmed", { ms: Date.now() - t0, prompt: d?.usage?.prompt_tokens, cached: d?.usage?.prompt_tokens_details?.cached_tokens, keptFromPayload: pm.length - k });
 		prepDurS = 0.5 * prepDurS + 0.5 * ((Date.now() - prepT0) / 1000);
-		prepared = { summary, cutEntryId: cut.id, baseCompactionId: state.baseCompactionId, readFiles, modifiedFiles, warm, segments: state.segments.length };
-		try { ctx.ui?.setStatus?.("precompact", "precompact: summary ready + warmed, compacting at next turn boundary"); } catch {}
+		const key = branchKey(ctx, cut.id);
+		if (!key) return;
+		// The server's own count of the warmed prompt = the context right after this compaction (before new messages).
+		const warmTokens = Number(d?.usage?.prompt_tokens ?? 0);
+		prepared = { summary, cutEntryId: cut.id, baseCompactionId: state.baseCompactionId, readFiles, modifiedFiles, warm, segments: state.segments.length, branchKey: key, warmTokens };
+		failures = 0;
+		try { ctx.ui?.setStatus?.(STATUS, "warm-compact: summary ready + warmed, compacting at next turn boundary"); } catch {}
 		// Idle (interactive, user is reading/typing) and close to pi's threshold: compact now, so the next prompt starts on
 		// the warm, compacted context. Otherwise hold it for a turn boundary near the threshold.
 		applyAtTurnEnd = true;
@@ -417,8 +481,8 @@ export default function (pi: any) {
 	// Adaptive PREP: start preparing just early enough that summary + warm-up finish right before pi's threshold.
 	// growth = recent context growth (tokens/s); prepDurS = measured duration of the last preparation.
 	const samples: { t: number; tokens: number }[] = [];
-	let prepDurS = Number(process.env.PI_PRECOMPACT_PREP_SECONDS ?? 90);
-	const ADAPTIVE = process.env.PI_PRECOMPACT_ADAPTIVE !== "0";
+	let prepDurS = Number(env("PREP_SECONDS") ?? 90);
+	const ADAPTIVE = env("ADAPTIVE") !== "0";
 	function prepPoint(thr: number, tokens: number) {
 		const now = Date.now() / 1000;
 		samples.push({ t: now, tokens });
@@ -426,7 +490,7 @@ export default function (pi: any) {
 		if (!ADAPTIVE || samples.length < 3) return PREP_FRACTION * thr;
 		const a = samples[0], b = samples[samples.length - 1];
 		const rate = b.t > a.t && b.tokens > a.tokens ? (b.tokens - a.tokens) / (b.t - a.t) : 0;
-		const lead = rate * prepDurS * Number(process.env.PI_PRECOMPACT_LEAD ?? 1.0); // tokens arriving while we prepare
+		const lead = rate * prepDurS * Number(env("LEAD") ?? 1.0); // tokens arriving while we prepare
 		return Math.min(0.9 * thr, Math.max(0.5 * thr, thr - lead));
 	}
 	let tokenScale = 1; // real tokens / pi's estimate, calibrated from the server's usage
@@ -451,7 +515,7 @@ export default function (pi: any) {
 		const windowSize = ctx.model?.contextWindow ?? 0;
 		const thr = piThreshold(ctx);
 		dbg("advance", { tokens: usage?.tokens, windowSize, threshold: thr, start: START_FRACTION * thr, prep: PREP_FRACTION * thr });
-		const single = CACHED && process.env.PI_PRECOMPACT_PROGRESSIVE !== "1" && lastPayload?.provider === ctx.model?.provider;
+		const single = CACHED && env("PROGRESSIVE") !== "1" && lastPayload?.provider === ctx.model?.provider;
 		const prepAt = usage?.tokens ? prepPoint(thr, usage.tokens) : PREP_FRACTION * thr;
 		if (!usage?.tokens || windowSize < MIN_WINDOW || usage.tokens < (single ? prepAt : START_FRACTION * thr)) return;
 
@@ -486,7 +550,7 @@ export default function (pi: any) {
 		if (!b) return;
 		abort = new AbortController();
 		const signal = abort.signal;
-		if (CACHED && b.provider === ctx.model?.provider && lastPayload && process.env.PI_PRECOMPACT_PROGRESSIVE !== "1") {
+		if (CACHED && b.provider === ctx.model?.provider && lastPayload && env("PROGRESSIVE") !== "1") {
 			// With the prompt cache, a summary call costs what it WRITES, not what it covers: skip progressive
 			// segments and write one summary at PREP (prepare's final segment covers everything up to the tail).
 			if (usage.tokens >= prepAt && !prepared) { dbg("prep trigger", { tokens: usage.tokens, prepAt: Math.round(prepAt), thr, prepDurS: Math.round(prepDurS) }); await prepare(ctx, items, signal); }
@@ -507,7 +571,7 @@ export default function (pi: any) {
 					for (const c of todo.slice(0, seg.covered)) state.coveredEntryIds.push(c.id);
 					state.lastCovered = todo[seg.covered - 1].msg;
 					dbg("segment done", { n: state.segments.length, chars: seg.text.length, via: "cache" });
-					try { ctx.ui?.setStatus?.("precompact", `precompact: ${state.segments.length} segment(s) ready (cached)`); } catch {}
+					try { ctx.ui?.setStatus?.(STATUS, `warm-compact: ${state.segments.length} segment(s) ready (cached)`); } catch {}
 					if (PREP_FRACTION > 0 && usage.tokens >= PREP_FRACTION * thr && !prepared) await prepare(ctx, items, signal);
 					return;
 				}
@@ -525,43 +589,86 @@ export default function (pi: any) {
 			dbg("segment done", { n: state.segments.length, chars: seg.length });
 			for (const c of chunk) state.coveredEntryIds.push(c.id);
 			state.lastCovered = chunk[chunk.length - 1].msg;
-			try { ctx.ui?.setStatus?.("precompact", `precompact: ${state.segments.length} segment(s) ready (${b.provider})`); } catch {}
+			try { ctx.ui?.setStatus?.(STATUS, `warm-compact: ${state.segments.length} segment(s) ready (${b.provider})`); } catch {}
 		}
 	}
 
 	const kick = (ctx: any) => {
-		if (process.env.PI_NO_PRECOMPACT === "1" || running) return;
+		if (off() || running || failures >= MAX_FAILURES) return;
+		const myGen = gen;
+		jobEnd = Date.now() + 2 * REQUEST_TIMEOUT_MS;
+		const timer = setTimeout(() => { if (gen === myGen) abort?.abort(); }, 2 * REQUEST_TIMEOUT_MS);
 		running = advance(ctx)
-			.catch((e) => dbg("advance error", e instanceof Error ? e.stack ?? e.message : String(e)))
-			.finally(() => { running = null; });
+			.catch((e) => {
+				dbg("advance error", e instanceof Error ? e.stack ?? e.message : String(e));
+				if (gen === myGen) failed("background job", e);
+			})
+			.finally(() => { clearTimeout(timer); running = null; preparing = false; });
 	};
 
 	function nearThreshold(ctx: any) {
 		const u = ctx.getContextUsage?.()?.tokens ?? 0;
 		return u >= piThreshold(ctx) * (1 - APPLY_MARGIN);
 	}
-	pi.on("session_start", async () => reset());
-	pi.on("session_shutdown", async () => { reset(); lastPayload = null; expectWarm = null; });
+	let versionChecked = false;
+	pi.on("session_start", async (_e: any, ctx: any) => {
+		reset("session start");
+		failures = 0;
+		if (versionChecked) return;
+		versionChecked = true;
+		const v = piVersion();
+		if (v && !TESTED_PI.test(v)) {
+			dbg("untested pi version", v);
+			try { ctx.ui?.notify?.(`warm-compact was tested with pi 1.7.x, this is pi ${v}. If compaction misbehaves: /warm-compact off`, "warning"); } catch {}
+		}
+	});
+	pi.on("session_shutdown", async () => { reset("shutdown"); lastPayload = null; expectWarm = null; });
+	// Anything that changes the cached request or the branch invalidates prepared work. A different model or thinking
+	// level also changes the prompt (reasoning_effort sits near the top of the template), so the captured request is
+	// no longer the server's cached prefix.
+	pi.on("model_select", async () => { reset("model changed"); lastPayload = null; });
+	pi.on("thinking_level_select", async () => { reset("thinking level changed"); lastPayload = null; });
+	for (const ev of ["session_before_switch", "session_before_fork", "session_before_tree"]) pi.on(ev, async () => { reset(ev); });
+	pi.on("session_compact_failed", async () => { reset("compaction failed"); expectWarm = null; });
+
+	pi.registerCommand?.("warm-compact", {
+		description: "warm-compact: status | on | off | reset",
+		getArgumentCompletions: (prefix: string) =>
+			["status", "on", "off", "reset"].filter((x) => x.startsWith(prefix.trim())).map((x) => ({ value: x, label: x })),
+		handler: async (args: string, ctx: any) => {
+			const cmd = args.trim() || "status";
+			if (cmd === "off") { disabled = true; reset("turned off"); }
+			else if (cmd === "on") { disabled = false; failures = 0; }
+			else if (cmd === "reset") { reset("reset by user"); failures = 0; }
+			const thr = piThreshold(ctx);
+			const used = ctx.getContextUsage?.()?.tokens ?? 0;
+			const st = off() ? "off" : failures >= MAX_FAILURES ? `paused after ${failures} failures (/warm-compact on)` : running ? "working in the background" : prepared ? "summary ready + warmed" : "idle";
+			try {
+				ctx.ui?.notify?.(`warm-compact: ${st}. Context ${used} of pi's threshold ${thr} tokens` +
+					(prepared ? `, prepared compaction keeps ${prepared.warmTokens || "?"} tokens` : "") + ".", "info");
+			} catch {}
+		},
+	});
 	pi.on("turn_end", async (e: any, ctx: any) => {
 		// Apply a prepared compaction as a turn_end draft entry: pi appends it at this boundary WITHOUT aborting the
 		// run (ctx.compact() would abort it). No session_before_compact / compaction_end fires for drafts.
 		// Hold the prepared summary until we are close to pi's own threshold, so we compact exactly as often as pi
 		// would (applying earlier = extra compactions). If pi's threshold fires first, session_before_compact uses
 		// the prepared summary instantly. The warm-up stays valid: later requests only append to it.
-		if (applyAtTurnEnd && prepared && nearThreshold(ctx) && prepared.baseCompactionId === state.baseCompactionId &&
-			(ctx.sessionManager?.getBranch?.() ?? []).some((x: any) => x?.id === prepared.cutEntryId)) {
+		if (applyAtTurnEnd && prepared && nearThreshold(ctx) && canApply(ctx, prepared)) {
 			const p = prepared;
 			applyAtTurnEnd = false;
 			dbg("apply at turn end (draft)", { cut: p.cutEntryId, segments: p.segments });
-			reset();
+			prepared = null;
+			reset("applied");
 			expectWarm = p.warm;
-			try { ctx.ui?.setStatus?.("precompact", undefined); } catch {}
+			try { ctx.ui?.setStatus?.(STATUS, undefined); } catch {}
 			return {
 				entries: [...(e?.entries ?? []), {
 					type: "compaction",
 					summary: p.summary,
 					firstKeptEntryId: p.cutEntryId,
-					details: { readFiles: p.readFiles, modifiedFiles: p.modifiedFiles, precompact: { mode: "prepared", aheadSegments: p.segments, lateMessages: 0 } },
+					details: { readFiles: p.readFiles, modifiedFiles: p.modifiedFiles, warmCompact: { mode: "prepared", aheadSegments: p.segments, lateMessages: 0 } },
 				}],
 			};
 		}
@@ -609,29 +716,30 @@ export default function (pi: any) {
 	});
 
 	pi.on("session_before_compact", async (event: any, ctx: any) => {
-		if (process.env.PI_NO_PRECOMPACT === "1") return;
+		if (off()) return;
 		const { preparation, signal } = event;
 		if (running) {
 			const t0 = Date.now();
 			let timer: ReturnType<typeof setTimeout> | undefined;
-			await Promise.race([running, new Promise((r) => { timer = setTimeout(r, 150_000); })]);
+			const wait = Math.max(0, Math.min(150_000, jobEnd - Date.now()));
+			await Promise.race([running, new Promise((r) => { timer = setTimeout(r, wait); })]);
 			if (timer) clearTimeout(timer); // a pending timer would keep pi alive after the session ends
 			dbg("waited for background work", { ms: Date.now() - t0, prepared: !!prepared });
 		}
 		dbg("before_compact", { segments: state.segments.length, hasLast: !!state.lastCovered, toSummarize: preparation?.messagesToSummarize?.length, prefix: preparation?.turnPrefixMessages?.length, split: preparation?.isSplitTurn });
-		if (prepared && preparation && prepared.baseCompactionId === state.baseCompactionId &&
-			(preparation.previousSummary ?? undefined) === (state.baseSummary ?? undefined) &&
-			(ctx.sessionManager?.getBranch?.() ?? []).some((x: any) => x?.id === prepared.cutEntryId)) {
+		if (prepared && preparation && (preparation.previousSummary ?? undefined) === (state.baseSummary ?? undefined) &&
+			canApply(ctx, prepared)) {
 			const p = prepared;
 			dbg("prepared compaction", { cut: p.cutEntryId, segments: p.segments });
-			reset();
+			prepared = null;
+			reset("applied");
 			expectWarm = p.warm;
 			return {
 				compaction: {
 					summary: p.summary,
 					firstKeptEntryId: p.cutEntryId,
 					tokensBefore: preparation.tokensBefore,
-					details: { readFiles: p.readFiles, modifiedFiles: p.modifiedFiles, precompact: { mode: "prepared", aheadSegments: p.segments, lateMessages: 0 } },
+					details: { readFiles: p.readFiles, modifiedFiles: p.modifiedFiles, warmCompact: { mode: "prepared", aheadSegments: p.segments, lateMessages: 0 } },
 				},
 			};
 		}
@@ -676,7 +784,7 @@ export default function (pi: any) {
 					summary,
 					firstKeptEntryId,
 					tokensBefore,
-					details: { readFiles, modifiedFiles, precompact: { backend: b.provider, aheadSegments: ahead, lateMessages: remaining.length } },
+					details: { readFiles, modifiedFiles, warmCompact: { backend: b.provider, aheadSegments: ahead, lateMessages: remaining.length } },
 				},
 			};
 		} catch (err) {

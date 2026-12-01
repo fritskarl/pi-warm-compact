@@ -6,7 +6,7 @@
 
 autonomous : one prompt, the agent works through all modules alone (pi -p --mode json).
 interactive: a simulated user sends one module per prompt (pi --mode rpc) and waits --think seconds between prompts.
-base       : plain pi (its own compaction). precompact: pi + extensions/precompact.ts.
+base       : plain pi (its own compaction). precompact (or warm): pi + extensions/warm-compact.ts.
 """
 import argparse, json, os, platform, queue, re, shutil, subprocess, sys, threading, time
 
@@ -46,17 +46,20 @@ def machine():
 
 M = machine()
 tag = re.sub(r"[^a-z0-9]+", "-", f'{M["chip"].replace("Apple ", "")} {M["gpu_cores"] or ""}c {M["memory_gb"]}gb'.lower()).strip("-")
+# A model server on another machine (models.json in BENCH_HOME points there): its own results folder and description.
+if os.environ.get("BENCH_RESULTS_TAG"):
+    tag = os.environ["BENCH_RESULTS_TAG"]; M["server"] = os.environ.get("BENCH_SERVER", "")
 OUT = f"{ROOT}/results/{tag}"; os.makedirs(OUT, exist_ok=True)
 
 # fresh copy of the workload
 W = f"{BENCH_HOME}/runs/{label}"
 shutil.rmtree(W, ignore_errors=True); shutil.copytree(f"{ROOT}/workloads/{a.workload}", W)
-LOG = f"{W}/precompact.log"
-env = {**os.environ, "PI_PRECOMPACT_DEBUG": LOG}
+LOG = f"{W}/warm-compact.log"
+env = {**os.environ, "PI_WARM_COMPACT_DEBUG": LOG}
 cmd = [PI, "--agent-dir", f"{BENCH_HOME}/agent", "--no-session", "--model", MODEL, "--thinking", a.thinking,
        "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-mcp"]
-if a.variant == "precompact":
-    cmd += ["-e", f"{ROOT}/extensions/precompact.ts"]
+if a.variant in ("warm", "precompact"):  # "precompact" = the name before the rename; result files keep it
+    cmd += ["-e", f"{ROOT}/extensions/warm-compact.ts"]
 elif a.variant != "base":
     cmd += ["-e", os.path.abspath(a.variant)]
 
@@ -131,7 +134,7 @@ for t, ev in events:
     if ev.get("type") == "compaction_start": cs = t
     elif ev.get("type") == "compaction_end":
         nxt = next(((tt, u) for tt, u in usage if tt > t), None)
-        comps.append({"by": "pi" if '"precompact"' not in json.dumps(ev) else "precompact(before_compact)",
+        comps.append({"by": "pi" if not re.search(r'"(warmCompact|precompact)"', json.dumps(ev)) else "precompact(before_compact)",
                       "wait_s": round(t - cs, 1) if cs else None,
                       "first_turn_after_s": round(nxt[0] - t, 1) if nxt else None,
                       "first_turn_cache_read": nxt[1].get("cacheRead") if nxt else None,

@@ -1,4 +1,6 @@
-# pi-precompact
+# pi-warm-compact
+
+*Formerly `fritskarl/pi-precompact`; renamed on 2026-12-01 because [patlux/pi-precompact](https://github.com/patlux/pi-precompact) had the name first. That extension runs pi's own compaction early and holds the result; this one writes the summary from the server's prompt cache and pre-warms the next prompt. Old links redirect here. Don't install both: they hook the same compaction event.*
 
 **No more compaction pause for local models in [pi](https://pi.dev).** The summary is written in the background from the server's prompt cache. The post-compaction prompt is pre-warmed, and the compaction is applied at a turn boundary. pi's own compaction stops the agent for about 2 minutes on a local model. With this extension it doesn't stop, and the first turn afterwards is a prompt-cache hit.
 
@@ -14,7 +16,7 @@ M3 Max (40-core GPU, 128 GB), oMLX 0.8.5 + Splash, 128K context, the `bench/` wo
 
 **End to end, stock model vs the full setup** (public bench, 2 runs per cell):
 
-| | pi (built-in compaction) | pi + precompact |
+| | pi (built-in compaction) | pi + warm-compact |
 |---|---:|---:|
 | Stock Inkling 2 Mini ([mlx-community oQ4e-mtp](https://huggingface.co/mlx-community/Inkling-2-Mini-oQ4e-mtp)) | 740 / 820 s | 476 / 601 s |
 | Step 1 model (above) | 674 / 683 s | 436 / 579 s |
@@ -26,7 +28,7 @@ From stock Inkling + pi to the full setup, the whole task went from a median of 
 
 **With harness-hub's final pi adapter** ([v3-Fast-pi-final-oQ4e](https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e)), thinking `high`, 2 runs per cell, the step 1 model rerun alongside:
 
-| | pi | pi + precompact |
+| | pi | pi + warm-compact |
 |---|---:|---:|
 | Step 1 model | 678 / 700 s | 601 / 631 s |
 | Final-adapter model | 682 / 475 s ¹ | 730 / 601 s |
@@ -37,7 +39,7 @@ The extension behaves the same with the new adapter: no pause, and a 2–4× fas
 
 **Interactive** (simulated user, 81 prompts, 20 s think time, step 1 model, 2 runs each):
 
-| | pi | pi + precompact |
+| | pi | pi + warm-compact |
 |---|---:|---:|
 | Slowest reply | **102–153 s** | **18 s** |
 | Total time spent waiting on the agent | 604–611 s | 485–521 s (−15–20%) |
@@ -51,7 +53,7 @@ In autonomous runs on a single GPU, the background summary and warm-up compete w
 | pi 1.7.0 | 1 | 126 s |
 | Hermes Agent 0.23.4 | 1 | 140 s |
 | OpenCode 1.19.6 | 2 | 103 s, 103 s |
-| **pi 1.7.0 + precompact** | 1 | **19 s** (the first turn itself; the agent never stops) |
+| **pi 1.7.0 + warm-compact** | 1 | **19 s** (the first turn itself; the agent never stops) |
 
 Whole-task times differ a lot between harnesses (pi 683 s, OpenCode 1051 s, Hermes 2085 s) for reasons that have nothing to do with compaction (prompt size, tool format, number of turns), so we don't compare those. This extension is pi-only; the same approach should work for any harness that compacts.
 
@@ -74,33 +76,37 @@ The idea of asynchronous, append-only compaction comes from Microsoft's *Compact
 ## Install
 
 ```bash
-pi install git:github.com/fritskarl/pi-precompact
+pi install git:github.com/fritskarl/pi-warm-compact
 ```
 
 It works with any OpenAI-compatible local server whose prefix cache can hold several branches of the same prefix at once (the summary request and the agent's next turn both extend the same prompt). oMLX/Splash and llama.cpp-style block caches can do this. Engines that keep a single cache per conversation and reset it on any change would lose the agent's cache to the summary request, so this extension would make them slower. Tested with oMLX 0.8.5 and the Splash engine. It only acts on `openai-completions` providers and does nothing for cloud providers.
 
 | Env var | Default | Meaning |
 |---|---|---|
-| `PI_NO_PRECOMPACT=1` | off | disable |
-| `PI_PRECOMPACT_KEEP_TAIL` | 12000 | tokens kept verbatim after the summary |
-| `PI_PRECOMPACT_MAX_OUT` | 2000 | max summary tokens |
-| `PI_PRECOMPACT_LEAD` | 1.0 | how early to start (× measured preparation time) |
-| `PI_PRECOMPACT_TIMEOUT` | 300 | seconds before a background summary or warm-up request is given up; pi then compacts as usual |
-| `PI_PRECOMPACT_MIN_WINDOW` | 48000 | below this context window the extension stays off |
-| `PI_PRECOMPACT_DEBUG` | – | log file with timings and cache hits |
+| `PI_NO_WARM_COMPACT=1` | off | disable (or `/warm-compact off` inside pi) |
+| `PI_WARM_COMPACT_KEEP_TAIL` | 12000 | tokens kept verbatim after the summary |
+| `PI_WARM_COMPACT_MAX_OUT` | 2000 | max summary tokens |
+| `PI_WARM_COMPACT_LEAD` | 1.0 | how early to start (× measured preparation time) |
+| `PI_WARM_COMPACT_TIMEOUT` | 300 | seconds before a background summary or warm-up request is given up; pi then compacts as usual |
+| `PI_WARM_COMPACT_MIN_WINDOW` | 48000 | below this context window the extension stays off |
+| `PI_WARM_COMPACT_MAX_AFTER` | 0.85 | apply a prepared compaction only if the warmed prompt is at most this fraction of pi's threshold |
+| `PI_WARM_COMPACT_MAX_FAILURES` | 2 | pause background work after this many failures in a row (`/warm-compact on` resumes) |
+| `PI_WARM_COMPACT_DEBUG` | – | log file with timings and cache hits |
+
+The old `PI_PRECOMPACT_*` / `PI_NO_PRECOMPACT` names still work. Inside pi, `/warm-compact status` shows what it is doing; `on`, `off` and `reset` do what they say.
 
 ## Reproduce / benchmark your Mac
 
 The `bench/` folder sets up the exact environment in one folder (`~/.pi-precompact-bench`). It doesn't touch your own oMLX, pi or models.
 
 ```bash
-git clone https://github.com/fritskarl/pi-precompact && cd pi-precompact
+git clone https://github.com/fritskarl/pi-warm-compact && cd pi-warm-compact
 bench/setup.sh          # oMLX 0.8.5.dev1, Splash, pi 1.7.0, model + drafter at pinned revisions (~20 GB)
 bench/server.sh start   # oMLX on 127.0.0.1:8010 (never autostarts; bench/server.sh stop)
 bench/suite.sh          # 3 autonomous + 2 interactive pairs, ~4.5 h on an M3 Max
 ```
 
-Optional: `INCLUDE_STOCK=1 bench/setup.sh` plus `STOCK_PAIRS=2 bench/suite.sh` adds the stock model, `INCLUDE_V4=1 bench/setup.sh` plus `bench/run.py --model v4 --thinking high` runs the final-adapter model, and `bench/harness_pause.py --harness pi|pi-precompact|hermes|opencode` measures the pause per harness.
+Optional: `INCLUDE_STOCK=1 bench/setup.sh` plus `STOCK_PAIRS=2 bench/suite.sh` adds the stock model, `INCLUDE_V4=1 bench/setup.sh` plus `bench/run.py --model v4 --thinking high` runs the final-adapter model, and `bench/harness_pause.py --harness pi|pi-precompact|hermes|opencode` measures the pause per harness (`pi-precompact` is pi with this extension; the flag kept its old name).
 
 Results land in `results/<chip>-<gpu cores>-<memory>/` and `results/SUMMARY.md`. **Please open a PR with your results folder**, especially from M4/M5 Pro/Max/Ultra machines. Requirements: Apple Silicon, macOS 15+, ≥48 GB memory recommended, Homebrew, Node 22.19+. M1/M2 need `splash-m1`.
 

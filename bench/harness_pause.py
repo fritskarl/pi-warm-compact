@@ -42,7 +42,7 @@ if a.harness.startswith("pi"):
     json.dump(m, open(f"{A}/models.json", "w"), indent=1); shutil.copy(f"{BENCH_HOME}/agent/settings.json", f"{A}/settings.json")
     cmd = [f"{BENCH_HOME}/pi/node_modules/.bin/pi", "--agent-dir", A, "--no-session", "--model", f"bench/{MID}", "--thinking", "low",
            "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-mcp", "--mode", "json", "-p", prompt]
-    if a.harness == "pi-precompact": cmd[1:1] = ["-e", f"{ROOT}/extensions/precompact.ts"]
+    if a.harness == "pi-precompact": cmd[1:1] = ["-e", f"{ROOT}/extensions/warm-compact.ts"]
     version = V["PI_VERSION"]
 elif a.harness == "hermes":
     HH = f"{H}/hermes-home"; os.makedirs(HH, exist_ok=True)
