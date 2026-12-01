@@ -29,6 +29,9 @@ import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { convertToLlm, estimateTokens, serializeConversation } from "@earendil-works/pi-coding-agent";
+import * as piApi from "@earendil-works/pi-coding-agent";
+// pi's agent directory (honours --agent-dir); ~/.pi/agent on pi versions that don't export it.
+const agentDir = (): string => { try { return (piApi as any).getAgentDir?.() || join(homedir(), ".pi/agent"); } catch { return join(homedir(), ".pi/agent"); } };
 
 const env = (k: string) => process.env[`PI_WARM_COMPACT_${k}`] ?? process.env[`PI_PRECOMPACT_${k}`];
 const STATUS = "warm-compact";
@@ -38,6 +41,7 @@ const off = () => disabled || process.env.PI_NO_WARM_COMPACT === "1" || process.
 // pi versions whose internals (summary rendering, turn_end compaction entries) this was tested against.
 const TESTED_PI = /^1\.7\./;
 function piVersion(): string | undefined {
+	if (typeof (piApi as any).VERSION === "string") return (piApi as any).VERSION;
 	try {
 		const req = createRequire(import.meta.url);
 		let dir = dirname(req.resolve("@earendil-works/pi-coding-agent"));
@@ -155,7 +159,7 @@ function piThreshold(ctx: any): number {
 	const w = ctx?.model?.contextWindow ?? 0;
 	const key = `${ctx?.model?.provider}/${ctx?.model?.id}`;
 	let reserve = 16384;
-	for (const f of [join(homedir(), ".pi/agent/settings.json"), join(process.cwd(), ".pi/settings.json")]) {
+	for (const f of [join(agentDir(), "settings.json"), join(process.cwd(), ".pi/settings.json")]) {
 		try {
 			const c = JSON.parse(readFileSync(f, "utf8"))?.compaction ?? {};
 			if (typeof c.reserveTokens === "number") reserve = c.reserveTokens;

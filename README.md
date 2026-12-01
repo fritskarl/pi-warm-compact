@@ -57,18 +57,18 @@ In autonomous runs on a single GPU, the background summary and warm-up compete w
 
 Whole-task times differ a lot between harnesses (pi 683 s, OpenCode 1051 s, Hermes 2085 s) for reasons that have nothing to do with compaction (prompt size, tool format, number of turns), so I don't compare those. This extension is pi-only; the same approach should work for any harness that compacts.
 
-**On a 16 GB RTX 5060 Ti with llama.cpp.** pi on the Mac, the model server on a Linux PC with an RTX 5060 Ti 16 GB (PCIe 3.0 x8): llama.cpp b12898, 128K context, `-ub 512`, q8_0 K/V, `--cache-ram 32768`, thinking `high`, the final-adapter model. One run per cell, so treat these as a first look:
+**On a 16 GB RTX 5060 Ti.** pi on the Mac, the model server on a Linux PC with an RTX 5060 Ti 16 GB (PCIe 3.0 x8), 128K context, thinking `high`, the final-adapter model as a 10.3 GiB GGUF ² (all runs below use that file except the first llama.cpp column). Two servers: [PolyStrata](https://github.com/simplexai-labs/PolyStrata) (6864a41, its own engine for llama.cpp GGUFs, fp8 K/V, DFlash 2 drafter, `--conversation-cache-mib auto`, `--prompt-cache 64`) and llama.cpp b12898 (q8_0 K/V, `-ub 512`, `--cache-ram 32768`, DFlash 2 drafter). Seconds per turn is the number to compare: the model takes 170 to 340 turns for the same task, so whole-task times vary a lot.
 
-| | pi | pi + warm-compact | pi + warm-compact, DFlash 2 drafter |
-|---|---:|---:|---:|
-| Model file | IQ3_M, 12.0 GiB | IQ3_M, 12.0 GiB | 10.3 GiB mixed build ² |
-| Agent stopped at compaction | 92.9 s | 0 s | 0 s |
-| First turn after compaction | 34.8 s (nothing from cache) | 15.4 s (16.7K from cache) | 10.6 s (16.4K from cache) |
-| Summary from cache | – | 45 s (102.7K of 102.9K tokens cached) | 40 s (103.1K of 103.4K cached) |
-| Seconds per turn | 5.3 ¹ | 5.3 | **3.4** |
-| Facts kept / tests passing | 8/8, all | 8/8, all | 8/8, all |
+| | PolyStrata, pi | PolyStrata, pi + warm-compact | llama.cpp, pi ¹ | llama.cpp, pi + warm-compact |
+|---|---:|---:|---:|---:|
+| Runs | 2 | 3 | 1 | 3 |
+| Seconds per turn | 2.37 / 2.85 | **2.48 / 2.26 / 2.40** | 5.3 | 3.40 / 3.45 / 3.32 |
+| Agent stopped at compaction | 48 / 51 s | **0 s** | 93 s | 0 s |
+| First turn after compaction | 20 s | 12–17 s (16.8K from cache) | 35 s | 7–11 s (16.4K from cache) |
+| Summary from cache | – | 28 s (89.3K of 89.6K cached) | – | 40 s (103.1K of 103.4K cached) |
+| Facts kept / tests passing | 8/8, all | 8/8, all | 8/8, all | 8/8, all |
 
-¹ That run took the bash shortcut (166 turns, ~24K output tokens), so its whole-task time isn't comparable; per turn it is. ² The same checkpoint with a per-layer quantization map (KL 0.027 against its source; the IQ3_M is 0.023), small enough to leave room for the DFlash 2 drafter (Q8_0, 0.5 GiB) at 128K: 15.4 of 16 GB in use. The drafter is what closes most of the gap with the Mac (2.4–3.0 s per turn): on code it reached 169 t/s with 93% of drafted tokens accepted. llama.cpp keeps both branches of the cache as warm-compact needs them: after a 125K-token prompt, the summary request processed 23 new tokens, the agent's next turn 10, and after the warm-up the agent's prompt came back from `--cache-ram` with 15.
+¹ IQ3_M (12.0 GiB) without a drafter; it took the bash shortcut (166 turns), so only its per-turn time compares. ² The same checkpoint with a per-layer quantization map ([GGUF](https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF), KL 0.027 against its source). PolyStrata holds all of its experts in VRAM at 128K (14.5 GB in use), prefills 1,380 t/s at 117K tokens (llama.cpp: ~620) and takes 30% less time per turn than llama.cpp on the same card and file. With warm-compact the RTX is as fast as the M3 Max (2.45–2.98 s per turn above). PolyStrata parks a conversation in host RAM when another request comes in and brings it back in under 0.4 s, which is exactly what warm-compact needs; but its default of 6 checkpoints per conversation drops the ones bunched at the end of the prompt, so the agent's turn after the summary request re-read 24K tokens. `--prompt-cache 64` (about 150 MB of RAM per checkpoint) keeps them.
 
 ## Why pi's compaction is slow on local models
 
@@ -92,7 +92,7 @@ The idea of asynchronous, append-only compaction comes from Microsoft's *Compact
 pi install git:github.com/fritskarl/pi-warm-compact
 ```
 
-It works with any OpenAI-compatible local server whose prefix cache can hold several branches of the same prefix at once (the summary request and the agent's next turn both extend the same prompt). oMLX/Splash and llama.cpp (with its context checkpoints and `--cache-ram` prompt cache) can do this. Engines that keep a single cache per conversation and reset it on any change would lose the agent's cache to the summary request, so this extension would make them slower: Strata 0.2.23's Inkling engine is one today (see [Strata #7336](https://github.com/Niko1221/Strata/issues/7336) and [#7620](https://github.com/Niko1221/Strata/issues/7620)). Tested with oMLX 0.8.5 + the Splash engine, and llama.cpp b12898. It only acts on `openai-completions` providers and does nothing for cloud providers.
+It works with any OpenAI-compatible local server whose prefix cache can hold several branches of the same prefix at once (the summary request and the agent's next turn both extend the same prompt). oMLX/Splash, llama.cpp (with its context checkpoints and `--cache-ram` prompt cache) and PolyStrata (with `--prompt-cache 64`; its default of 6 checkpoints is too few) can do this. On a 16 GB NVIDIA card I recommend PolyStrata. Engines that keep a single cache per conversation and reset it on any change would lose the agent's cache to the summary request, so this extension would make them slower: Strata 0.2.23's Inkling engine is one today (see [Strata #7336](https://github.com/Niko1221/Strata/issues/7336) and [#7620](https://github.com/Niko1221/Strata/issues/7620)). Tested with oMLX 0.8.5 + the Splash engine, llama.cpp b12898 and PolyStrata 6864a41. It only acts on `openai-completions` providers and does nothing for cloud providers.
 
 | Env var | Default | Meaning |
 |---|---|---|

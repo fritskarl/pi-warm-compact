@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+- Reads `settings.json` from pi's own agent directory (honours `--agent-dir`) instead of always `~/.pi/agent`.
+- README: RTX 5060 Ti results with PolyStrata (3 runs) next to llama.cpp (3 runs); PolyStrata listed as a supported server, with `--prompt-cache 64`.
+
 ## 0.2.0 — Renamed to pi-warm-compact
 - **New name.** `fritskarl/pi-precompact` is now `fritskarl/pi-warm-compact` (GitHub redirects the old URL). [patlux/pi-precompact](https://github.com/patlux/pi-precompact) had the name first. File `extensions/warm-compact.ts`, status key `warm-compact`, env vars `PI_WARM_COMPACT_*` / `PI_NO_WARM_COMPACT`; the old `PI_PRECOMPACT_*` names still work.
 - Ideas borrowed from patlux/pi-precompact:

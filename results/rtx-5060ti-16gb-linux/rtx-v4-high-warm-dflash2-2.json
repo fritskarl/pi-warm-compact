@@ -1,0 +1,79 @@
+{
+ "label": "rtx-v4-high-warm-dflash2-2",
+ "mode": "autonomous",
+ "model": "v4",
+ "thinking": "high",
+ "output_tokens": 49051,
+ "variant": "warm",
+ "workload": "docstrings-80",
+ "machine": {
+  "chip": "Apple M3 Max",
+  "memory_gb": 128,
+  "gpu_cores": 40,
+  "macos": "27.3",
+  "splash": "Splash 1.7.3",
+  "omlx": "0.8.5.dev1",
+  "pi": "1.7.0",
+  "model": "fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e@6143708",
+  "server": "llama.cpp b12898, v3-Fast-pi-final hybrid 10.3 GiB (KL 0.027) + DFlash2 Q8_0 drafter (n-max 7), 128K, -ub 512, q8_0 KV, --cache-ram 32768"
+ },
+ "turns": 253,
+ "active_s": 868,
+ "wall_s": 871,
+ "s_per_turn": 3.45,
+ "compactions": [
+  {
+   "by": "precompact",
+   "wait_s": 0.0,
+   "first_turn_after_s": 7.4,
+   "first_turn_cache_read": 17651,
+   "first_turn_input": 5845
+  }
+ ],
+ "facts": "8/8",
+ "tests_ok": true,
+ "precompact_events": [
+  {
+   "event": "cached segment",
+   "ms": 34976,
+   "prompt": 102836,
+   "cached": 102578,
+   "out": 2000,
+   "toolCalls": false,
+   "chars": 4810
+  },
+  {
+   "event": "final segment",
+   "merge": false,
+   "tokenScale": 1.55,
+   "chars": 4810,
+   "covered": 327,
+   "summaryTokens": 1375
+  },
+  {
+   "event": "warmed",
+   "ms": 24705,
+   "prompt": 17651,
+   "cached": 1205,
+   "keptFromPayload": 44
+  },
+  {
+   "event": "apply at turn end (draft)",
+   "cut": "df5136ee",
+   "segments": 1
+  },
+  {
+   "event": "warm check",
+   "warmMsgs": 46,
+   "matching": 46,
+   "full": true
+  },
+  {
+   "event": "first turn after compaction",
+   "ms": 7360,
+   "input": 5845,
+   "cacheRead": 17651,
+   "output": 48
+  }
+ ]
+}
