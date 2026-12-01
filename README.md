@@ -4,7 +4,7 @@
 
 **No more compaction pause for local models in [pi](https://pi.dev).** The summary is written in the background from the server's prompt cache. The post-compaction prompt is pre-warmed, and the compaction is applied at a turn boundary. pi's own compaction stops the agent for about 2 minutes on a local model. With this extension it doesn't stop, and the first turn afterwards is a prompt-cache hit.
 
-**Why this exists.** We're working towards the fastest *high-quality* agentic coding on local hardware: a model tuned for its harness, a fast engine, and no avoidable waits in the agent loop.
+**Why this exists.** I'm working towards the fastest *high-quality* agentic coding on local hardware: a model tuned for its harness, a fast engine, and no avoidable waits in the agent loop.
 - **Step 1:** the model, [fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-oQ4e](https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-oQ4e) (Inkling 2 Mini Unbound v3 + Fast + a pi-adapted LoRA, quantized for oMLX).
 - **Step 2:** this extension. Compaction was the biggest remaining stall, about 2 minutes per compaction on a 128K local model.
 
@@ -24,7 +24,7 @@ M3 Max (40-core GPU, 128 GB), oMLX 0.8.5 + Splash, 128K context, the `bench/` wo
 | First turn after compaction | 37–40 s (nothing from cache) | 9–19 s (22–24K tokens from cache) |
 | Facts kept across compaction / tests passing | 8/8, all | 8/8, all |
 
-From stock Inkling + pi to the full setup, the whole task went from a median of 780 s to 508 s (−35%). **Almost all of that comes from the extension.** On this task both models finish correctly, and the speed difference between the two models is within run-to-run noise (±100 s). In earlier development runs on our own pi setup (4 pairs, step 1 model) the autonomous gain was only −5% (735 → 700 s). So expect anywhere from 5% to 30% for autonomous runs; the samples are small.
+From stock Inkling + pi to the full setup, the whole task went from a median of 780 s to 508 s (−35%). **Almost all of that comes from the extension.** On this task both models finish correctly, and the speed difference between the two models is within run-to-run noise (±100 s). In earlier development runs on my own pi setup (4 pairs, step 1 model) the autonomous gain was only −5% (735 → 700 s). So expect anywhere from 5% to 30% for autonomous runs; the samples are small.
 
 **With harness-hub's final pi adapter** ([v3-Fast-pi-final-oQ4e](https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e)), thinking `high`, 2 runs per cell, the step 1 model rerun alongside:
 
@@ -55,7 +55,7 @@ In autonomous runs on a single GPU, the background summary and warm-up compete w
 | OpenCode 1.19.6 | 2 | 103 s, 103 s |
 | **pi 1.7.0 + warm-compact** | 1 | **19 s** (the first turn itself; the agent never stops) |
 
-Whole-task times differ a lot between harnesses (pi 683 s, OpenCode 1051 s, Hermes 2085 s) for reasons that have nothing to do with compaction (prompt size, tool format, number of turns), so we don't compare those. This extension is pi-only; the same approach should work for any harness that compacts.
+Whole-task times differ a lot between harnesses (pi 683 s, OpenCode 1051 s, Hermes 2085 s) for reasons that have nothing to do with compaction (prompt size, tool format, number of turns), so I don't compare those. This extension is pi-only; the same approach should work for any harness that compacts.
 
 ## Why pi's compaction is slow on local models
 
@@ -71,7 +71,7 @@ Cloud APIs hide most of this. Local servers don't. Prefix caches of hybrid model
 4. **Apply.** Near pi's threshold it hands pi a compaction entry at a turn boundary (`turn_end`, which doesn't abort the running turn), or right away if pi is idle. If pi's own threshold fires first, `session_before_compact` returns the prepared summary instantly. pi's next request extends the warmed prompt, so it's a near-full cache hit.
 5. **Fall back.** Anything unexpected (branch switch, cut point not found, server error) → the extension returns nothing and pi compacts the normal way.
 
-The idea of asynchronous, append-only compaction comes from Microsoft's *CompactionBench / APEC* (Nov 2026). On oMLX we found the append-only cache gain itself is nil after a compaction (the new prompt is a different prefix). The gains here come from moving the work off the critical path and pre-warming the exact next prompt.
+The idea of asynchronous, append-only compaction comes from Microsoft's *CompactionBench / APEC* (Nov 2026). On oMLX I found the append-only cache gain itself is nil after a compaction (the new prompt is a different prefix). The gains here come from moving the work off the critical path and pre-warming the exact next prompt.
 
 ## Install
 
@@ -110,7 +110,7 @@ Optional: `INCLUDE_STOCK=1 bench/setup.sh` plus `STOCK_PAIRS=2 bench/suite.sh` a
 
 Results land in `results/<chip>-<gpu cores>-<memory>/` and `results/SUMMARY.md`. **Please open a PR with your results folder**, especially from M4/M5 Pro/Max/Ultra machines. Requirements: Apple Silicon, macOS 15+, ≥48 GB memory recommended, Homebrew, Node 22.19+. M1/M2 need `splash-m1`.
 
-Pinned versions are in `bench/versions.env`. The workload (`workloads/docstrings-80`) is 80 small Python modules. The agent adds docstrings and runs the tests module by module. Eight `# NOTE:` facts are spread across the modules, so every run crosses pi's threshold once and we can check that facts survive the compaction. You can also compare other compaction extensions: `EXTRA_VARIANTS="/path/to/other-extension.ts" bench/suite.sh`.
+Pinned versions are in `bench/versions.env`. The workload (`workloads/docstrings-80`) is 80 small Python modules. The agent adds docstrings and runs the tests module by module. Eight `# NOTE:` facts are spread across the modules, so every run crosses pi's threshold once and the bench can check that facts survive the compaction. You can also compare other compaction extensions: `EXTRA_VARIANTS="/path/to/other-extension.ts" bench/suite.sh`.
 
 ## Limitations
 
@@ -123,7 +123,7 @@ Pinned versions are in `bench/versions.env`. The workload (`workloads/docstrings
 
 ## Related work
 
-We came up with the summary-from-the-cache idea independently while working on the compaction pause (late November 2026). Others got there earlier, with different goals:
+I came up with the summary-from-the-cache idea independently while working on the compaction pause (late November 2026). Others got there earlier, with different goals:
 
 - **[pi-cached-compaction](https://github.com/nicobailon/pi-cached-compaction)** (Nico Bailon, October 2026) sends pi's conversation byte for byte plus one summary instruction, so a cloud provider reads it at the cache price. Its goal is cost, and it runs at compaction time, so the agent still waits for the summary. **[pi-cache-keeper](https://github.com/ngvoicu/pi-cache-keeper)** is a fork that adds an earlier threshold, compacting just before a cloud cache expires, keeping the cache warm during breaks and a fallback model.
 - **[patlux/pi-precompact](https://github.com/patlux/pi-precompact)** runs pi's own compaction early, in the background, and hands the result to pi at its threshold. It works with any provider, but doesn't reuse the prompt cache or warm the next prompt.
