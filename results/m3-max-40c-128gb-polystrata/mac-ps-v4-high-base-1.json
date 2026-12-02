@@ -1,0 +1,36 @@
+{
+ "label": "mac-ps-v4-high-base-1",
+ "mode": "autonomous",
+ "model": "v4",
+ "thinking": "high",
+ "output_tokens": 25221,
+ "variant": "base",
+ "workload": "docstrings-80",
+ "machine": {
+  "chip": "Apple M3 Max",
+  "memory_gb": 128,
+  "gpu_cores": 40,
+  "macos": "27.3",
+  "splash": "Splash 1.7.3",
+  "omlx": "0.8.5.dev1",
+  "pi": "1.7.0",
+  "model": "fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e@6143708",
+  "server": "PolyStrata 4106d1a (strata-poly Metal, built locally), v3-Fast-pi-final IQ3_M 12 GiB + DFlash2-mix drafter, 128K, --metal-optimize --metal-memory balanced, --prompt-cache 64, sampling 0.6/1.0, effort high"
+ },
+ "turns": 165,
+ "active_s": 910,
+ "wall_s": 914,
+ "s_per_turn": 5.55,
+ "compactions": [
+  {
+   "by": "pi",
+   "wait_s": 142.6,
+   "first_turn_after_s": 64.2,
+   "first_turn_cache_read": 0,
+   "first_turn_input": 33887
+  }
+ ],
+ "facts": "8/8",
+ "tests_ok": true,
+ "precompact_events": []
+}

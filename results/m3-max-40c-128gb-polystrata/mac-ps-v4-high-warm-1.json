@@ -1,0 +1,79 @@
+{
+ "label": "mac-ps-v4-high-warm-1",
+ "mode": "autonomous",
+ "model": "v4",
+ "thinking": "high",
+ "output_tokens": 21347,
+ "variant": "warm",
+ "workload": "docstrings-80",
+ "machine": {
+  "chip": "Apple M3 Max",
+  "memory_gb": 128,
+  "gpu_cores": 40,
+  "macos": "27.3",
+  "splash": "Splash 1.7.3",
+  "omlx": "0.8.5.dev1",
+  "pi": "1.7.0",
+  "model": "fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e@6143708",
+  "server": "PolyStrata 4106d1a (strata-poly Metal, built locally), v3-Fast-pi-final IQ3_M 12 GiB + DFlash2-mix drafter, 128K, --metal-optimize --metal-memory balanced, --prompt-cache 64, sampling 0.6/1.0, effort high"
+ },
+ "turns": 167,
+ "active_s": 968,
+ "wall_s": 972,
+ "s_per_turn": 5.83,
+ "compactions": [
+  {
+   "by": "precompact",
+   "wait_s": 0.0,
+   "first_turn_after_s": 38.5,
+   "first_turn_cache_read": 1575,
+   "first_turn_input": 21960
+  }
+ ],
+ "facts": "8/8",
+ "tests_ok": true,
+ "precompact_events": [
+  {
+   "event": "cached segment",
+   "ms": 29748,
+   "prompt": 101290,
+   "cached": 101035,
+   "out": 1110,
+   "toolCalls": false,
+   "chars": 2305
+  },
+  {
+   "event": "final segment",
+   "merge": false,
+   "tokenScale": 1.47,
+   "chars": 2305,
+   "covered": 261,
+   "summaryTokens": 659
+  },
+  {
+   "event": "warmed",
+   "ms": 33398,
+   "prompt": 16439,
+   "cached": 1575,
+   "keptFromPayload": 38
+  },
+  {
+   "event": "apply at turn end (draft)",
+   "cut": "3e9f4ca4",
+   "segments": 1
+  },
+  {
+   "event": "warm check",
+   "warmMsgs": 40,
+   "matching": 40,
+   "full": true
+  },
+  {
+   "event": "first turn after compaction",
+   "ms": 38535,
+   "input": 21960,
+   "cacheRead": 1575,
+   "output": 37
+  }
+ ]
+}
